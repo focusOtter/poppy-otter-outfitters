@@ -39,7 +39,9 @@ For your own agent, write the first two values into a private directory outside 
 
 Use `agent.jwk` as the `AGENT_KEY_FILE` when publishing your agent with `cli.mjs serve`. Save the contents of `agent.jwk` and `pairwise-secret` to the corresponding secure Devin secrets, omitting the trailing newline from the pairwise secret. Keep any local copies private. In the shopping command below, replace the four demo URLs with the origins and Auth0 issuer for your deployment.
 
-**Use a deployment that advertises its own identity.** The storefront hostname must match the domain and resource in its discovery documents, and the deployment must have its own allowed storefront callback in Auth0. The Outfitters PR preview advertises the production identity and storefront sign-in returns to production, so changing only `AGENT_STORE_ORIGIN` to the preview fails the CLI's discovery check. Use the production demo below or your own configured deployment; use a preview only if it has its own discovery identity and allowed callbacks.
+**Run the Outfitters agent flow and sign-in on production**, not the PR preview. The preview uses its own Vercel branch hostname for discovery and its requested callback, but that does not authorize the callback or make Auth0 trust the preview as a Poppy company domain. It can still advertise the production Carts API; the API descriptor is independent of the storefront host.
+
+For your own deployment, use its configured storefront hostname for `AGENT_STORE_ORIGIN`. Under **Auth0 → Applications → Applications → your storefront → Settings**, add `https://<store-host>/auth/callback` to **Allowed Callback URLs** and your storefront origin to **Allowed Logout URLs**. Configure the same storefront hostname as a Personal Agent Company Domain and verify both discovery documents before running the harness. A generated discovery document gets its API descriptor from `CARTS_API_URL`; if you supply the Auth0 CLI's document, use one that already advertises your intended API. See [deployment setup](deploy.md).
 
 ## Try it
 

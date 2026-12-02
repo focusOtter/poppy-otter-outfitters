@@ -57,11 +57,12 @@ function hostOf(value) {
 }
 
 /**
- * The store's host for `organization.domain`, as lib/auth0.ts works it out: POPPY_DOMAIN, else the file's own
- * domain, else the host of APP_BASE_URL. (The CLI refuses a port, so a local `localhost:3000` comes from the env.)
+ * The store's host for `organization.domain`, matching lib/auth0.ts.
  */
 export function storeDomain(doc, env) {
-  return text(env.POPPY_DOMAIN) || text(doc?.organization?.domain) || hostOf(text(env.APP_BASE_URL));
+  const previewHost = env.VERCEL_ENV === "preview" && (text(env.VERCEL_BRANCH_URL) || text(env.VERCEL_URL));
+  const deploymentHost = !text(env.APP_BASE_URL) && (text(env.VERCEL_PROJECT_PRODUCTION_URL) || text(env.VERCEL_URL));
+  return previewHost || text(env.POPPY_DOMAIN) || deploymentHost || text(doc?.organization?.domain) || hostOf(text(env.APP_BASE_URL));
 }
 
 /** A poppy.json for this tenant and app, from poppy.example.json and the environment. */
@@ -74,8 +75,7 @@ export function configFromEnv(example, env) {
       "Run auth0 poppy setup ... --out apps/web/poppy.json, or auth0 quickstarts setup ... (it writes AUTH0_DOMAIN and AUTH0_CLIENT_ID)."
     );
   }
-  // The store's public host: POPPY_DOMAIN, else APP_BASE_URL, else (on Vercel) the project's production domain.
-  const host = text(env.POPPY_DOMAIN) || hostOf(text(env.APP_BASE_URL)) || text(env.VERCEL_PROJECT_PRODUCTION_URL);
+  const host = storeDomain(undefined, env);
   // The Carts API's description, when it has a public https address.
   const apiBase = text(env.CARTS_API_URL).replace(/\/+$/, "");
   const { logo_uri: logoUri, ...organization } = example.organization ?? {};

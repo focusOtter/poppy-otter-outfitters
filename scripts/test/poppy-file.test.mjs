@@ -108,6 +108,20 @@ describe('helpers', () => {
     assert.equal(storeDomain({ organization: { domain: '' } }, { APP_BASE_URL: 'http://localhost:3100' }), 'localhost:3100');
   });
 
+  test('Vercel previews ignore inherited storefront identity without rewriting the API entry', () => {
+    const env = {
+      ...ENV, VERCEL_ENV: 'preview', VERCEL_BRANCH_URL: 'branch.example',
+      VERCEL_URL: 'deploy.example', VERCEL_PROJECT_PRODUCTION_URL: 'shop.example',
+      APP_BASE_URL: 'https://shop.example', POPPY_DOMAIN: 'shop.example', CARTS_API_URL: 'https://api.shop.example',
+    };
+    assert.equal(storeDomain(cliFile(), env), 'branch.example');
+    assert.equal(storeDomain(cliFile(), { ...env, VERCEL_BRANCH_URL: '' }), 'deploy.example');
+    const doc = configFromEnv(example(), env);
+    assert.equal(doc.organization.domain, 'branch.example');
+    assert.deepEqual(doc.apis, [{ type: 'openapi', url: 'https://api.shop.example/openapi.json', description: 'Cart and orders' }]);
+    assert.equal(storeDomain(cliFile(), { VERCEL_PROJECT_PRODUCTION_URL: 'new-shop.example' }), 'new-shop.example');
+  });
+
   test('checkPoppyFile wants protocol 1.0, the issuer, the browser session endpoint and a name', () => {
     assert.equal(checkPoppyFile(cliFile()).organization.name, 'Shop');
     assert.throws(() => checkPoppyFile({ ...cliFile(), protocol_version: '0.4' }), /protocol_version is "0\.4"/);

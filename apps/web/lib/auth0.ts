@@ -7,14 +7,18 @@ import { PoppyError, PoppyErrorCode } from "@auth0/nextjs-auth0/errors";
 // from disk, so the build bundles it into proxy.ts and the app. Needs "resolveJsonModule".
 import poppyFile from "../poppy.json";
 
-// The store's host, the only member set here: POPPY_DOMAIN (a tunnel or a
-// production build), else the file's own, else the host of APP_BASE_URL for
-// local development (the CLI refuses a port, so `localhost:3000` comes from
-// there). The SDK throws on a loopback host when NODE_ENV=production,
-// including during `next build`, so set POPPY_DOMAIN to the public host (no
-// scheme, port or path) there.
+// Vercel previews use their own branch alias, not settings copied from production.
+const previewHost = process.env.VERCEL_ENV === "preview"
+  ? process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL
+  : undefined;
+const deploymentHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+const deployedBaseUrl = previewHost ? `https://${previewHost}` :
+  !process.env.APP_BASE_URL && deploymentHost ? `https://${deploymentHost}` : undefined;
+
 function storeDomain(): string {
+  if (previewHost) return previewHost;
   if (process.env.POPPY_DOMAIN) return process.env.POPPY_DOMAIN;
+  if (deployedBaseUrl) return new URL(deployedBaseUrl).hostname;
   if (poppyFile.organization.domain) return poppyFile.organization.domain;
   const base = new URL(process.env.APP_BASE_URL ?? "http://localhost:3000");
   return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(base.hostname) ? base.host : base.hostname;
@@ -27,6 +31,7 @@ export const ANONYMOUS_SESSION_COOKIE = "auth0_anon";
 export const guestCartsEnabled = process.env.GUEST_CARTS_ENABLED !== "0";
 
 export const auth0 = new Auth0Client({
+  ...(deployedBaseUrl ? { appBaseUrl: deployedBaseUrl } : {}),
   authorizationParameters: {
     // The Carts API's identifier, so getAccessToken() returns a token for it.
     audience: process.env.AUTH0_AUDIENCE,
@@ -70,7 +75,7 @@ export const auth0 = new Auth0Client({
     // Supplying onCallback to log Poppy errors replaces the SDK's default
     // handler, so the success redirect has to be rebuilt here. Keep returnTo
     // on this origin.
-    const base = ctx.appBaseUrl ?? process.env.APP_BASE_URL ?? "http://localhost:3000";
+    const base = ctx.appBaseUrl ?? deployedBaseUrl ?? process.env.APP_BASE_URL ?? "http://localhost:3000";
     const target = new URL(ctx.returnTo || "/", base);
     return NextResponse.redirect(target.origin === new URL(base).origin ? target : new URL("/", base));
   }
