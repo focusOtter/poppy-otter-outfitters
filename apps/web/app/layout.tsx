@@ -69,7 +69,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link href="/debug">Debug</Link>
               <a href="/.well-known/poppy.json">poppy.json</a>
               <a
-                href="https://github.com/auth0-samples/auth0-poppy-sample"
+                href="https://github.com/focusOtter/poppy-otter-outfitters"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="github-link"
@@ -93,8 +93,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <p>
               Disclaimer: This is not a real webshop, it is just a demo site representing a Poppy enabled webshop. Do not
               enter your personal information or any other personal data. Source code available here:{" "}
-              <a href="https://github.com/auth0-samples/auth0-poppy-sample" target="_blank" rel="noopener noreferrer">
-                github.com/auth0-samples/auth0-poppy-sample
+              <a href="https://github.com/focusOtter/poppy-otter-outfitters" target="_blank" rel="noopener noreferrer">
+                github.com/focusOtter/poppy-otter-outfitters
               </a>
             </p>
             <nav className="footer-nav" aria-label="Legal">

@@ -76,7 +76,7 @@ ${caller?.kind === 'session' && !agent && html`<span class="who">${caller.name}<
 ${signedIn ? html`<a href="/auth/logout" class="btn btn-ghost">Log out</a>` : !agent && html`<a href="/auth/login" class="btn btn-ghost">Log in</a> <a href="/auth/login?screen_hint=signup" class="btn btn-primary">Sign up</a>`}
 </div></div></header>
 <main class="wrap main">${body}</main>
-<footer class="site-footer"><div class="wrap footer-inner"><p>Disclaimer: This is not a real webshop, it is just a demo site representing a Poppy enabled webshop. Do not enter your personal information or any other personal data. Source code available here: <a href="https://github.com/auth0-samples/auth0-poppy-sample" target="_blank" rel="noopener noreferrer">github.com/auth0-samples/auth0-poppy-sample</a></p>
+<footer class="site-footer"><div class="wrap footer-inner"><p>Disclaimer: This is not a real webshop, it is just a demo site representing a Poppy enabled webshop. Do not enter your personal information or any other personal data. Source code available here: <a href="https://github.com/focusOtter/poppy-otter-outfitters" target="_blank" rel="noopener noreferrer">github.com/focusOtter/poppy-otter-outfitters</a></p>
 <nav class="footer-nav" aria-label="Legal"><a href="/privacy">Privacy</a></nav></div></footer>
 </body>
 </html>`}`;

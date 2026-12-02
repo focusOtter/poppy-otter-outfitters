@@ -121,7 +121,7 @@ describe('pages with a stub Carts API', () => {
 
   test('every page has the disclaimer and a Privacy link; /privacy needs no sign-in', async () => {
     const home = await (await store.get('/')).text();
-    assert.match(home, /Do not enter your personal information or any other personal data\. Source code available here: <a href="https:\/\/github\.com\/auth0-samples\/auth0-poppy-sample"/);
+    assert.match(home, /Do not enter your personal information or any other personal data\. Source code available here: <a href="https:\/\/github\.com\/focusOtter\/poppy-otter-outfitters"/);
     assert.match(home, /<nav class="footer-nav" aria-label="Legal"><a href="\/privacy">Privacy<\/a><\/nav>/);
     const res = await store.get('/privacy');
     assert.equal(res.status, 200);
