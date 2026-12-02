@@ -7,6 +7,10 @@
   --muted: #486563;
   --line: #bed0c5;
   --danger: #b3261e;
+  --success-bg: #e7f3ec;
+  --success-ink: #1d6b3c;
+  --error-bg: #fbe9e7;
+  --error-ink: #9d2b1f;
   --radius-s: 12px;
   --radius-m: 18px;
   --radius-l: 28px;
@@ -248,8 +252,10 @@ h3 { font-size: 1.12rem; letter-spacing: -0.016em; }
 .agent-actions .action-form { margin: 0; }
 .status { display: inline-block; font-size: 0.75rem; font-weight: 500; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
 .status-live { background: #fddccd; color: #a53400; }
-.status-ended { background: rgb(0 0 0 / 0.05); color: var(--muted); }
+.status-ended, .status-neutral { background: rgb(0 0 0 / 0.05); color: var(--muted); }
 .status-refused { background: var(--ink); color: var(--bg); }
+.status-success { background: var(--success-bg); color: var(--success-ink); }
+.status-error { background: var(--error-bg); color: var(--error-ink); }
 
 /* Account and debug */
 .profile { display: grid; grid-template-columns: max-content 1fr; gap: 10px 28px; margin: 0 0 32px; }
@@ -447,8 +453,8 @@ h3 { font-size: 1.12rem; letter-spacing: -0.016em; }
 .pay-option:has(input:focus-visible) { outline: 3px solid rgb(210 70 4 / 0.45); outline-offset: 2px; }
 .pay-option input { accent-color: var(--ink); width: 18px; height: 18px; margin: 0; }
 .pay-outcome { font-size: 0.75rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
-.pay-outcome.ok { background: #e7f3ec; color: #1d6b3c; }
-.pay-outcome.no { background: #fbe9e7; color: #9d2b1f; }
+.pay-outcome.ok { background: var(--success-bg); color: var(--success-ink); }
+.pay-outcome.no { background: var(--error-bg); color: var(--error-ink); }
 
 /* Checkout fits the first screen: a compact title, a tight panel, and the payment tiles side by side. */
 .checkout-title { font-size: clamp(1.75rem, 3vw, 2.25rem); line-height: 1.1; letter-spacing: -0.03em; margin: 0 0 20px; }

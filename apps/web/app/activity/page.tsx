@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { activityStatusTone } from "@/lib/activity-status";
 import { cartsApi, type ActivityEntry } from "@/lib/carts-api";
-import { formatWhen } from "@/lib/format";
 import { getDriver } from "@/lib/poppy";
 import { ApiNotice } from "../components/ApiNotice";
+import { BrowserTime } from "../components/ui/BrowserTime";
 import { Notice } from "../components/ui/Notice";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Status } from "../components/ui/Status";
@@ -44,12 +45,12 @@ function Lane({ id, title, entries }: { id: string; title: string; entries: Acti
           {entries.map((e) => (
             <li key={e.id}>
               <div className="activity-event-meta">
-                <time dateTime={e.at}>{formatWhen(e.at)}</time>
+                <BrowserTime iso={e.at} />
                 <span>{e.actorType === "guest_agent" ? "Guest" : e.actorType === "user_agent" ? "Acting for you" : "Account owner"}</span>
               </div>
               <div className="activity-event-request">
                 <code>{e.method} {e.path}</code>
-                <Status tone={e.status < 400 ? "live" : "refused"}>{e.status} {e.outcome.replaceAll("_", " ")}</Status>
+                <Status tone={activityStatusTone(e.status, e.outcome)}>{e.status} {e.outcome.replaceAll("_", " ")}</Status>
               </div>
             </li>
           ))}

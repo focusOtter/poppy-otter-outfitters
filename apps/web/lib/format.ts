@@ -7,8 +7,8 @@ export function formatWeight(grams: number): string {
   return grams >= 1000 ? `${(grams / 1000).toFixed(2)} kg` : `${grams} g`;
 }
 
-export function formatWhen(iso: string): string {
-  return new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+export function formatWhen(iso: string, timeZone?: string): string {
+  return new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone });
 }
 
 export function categoryHref(category: string): string {

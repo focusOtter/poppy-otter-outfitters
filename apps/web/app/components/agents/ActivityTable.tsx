@@ -1,5 +1,5 @@
 import type { ActivityEntry } from "@/lib/carts-api";
-import { formatWhen } from "@/lib/format";
+import { BrowserTime } from "../ui/BrowserTime";
 import { Status } from "../ui/Status";
 
 export function ActivityTable({ entries }: { entries: ActivityEntry[] }) {
@@ -19,7 +19,7 @@ export function ActivityTable({ entries }: { entries: ActivityEntry[] }) {
         <tbody>
           {entries.slice(0, 50).map((e) => (
             <tr key={e.id}>
-              <td className="nowrap">{formatWhen(e.at)}</td>
+              <td className="nowrap"><BrowserTime iso={e.at} /></td>
               <td>
                 <code>{e.agent}</code>
               </td>
