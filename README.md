@@ -33,12 +33,12 @@ The [dashboard walkthrough](docs/dashboard-setup.md) explains each setting that 
 | [Shopping agent](apps/agent) | A local API-only runner. Its AI SDK tool loop calls a model through Vercel AI Gateway and issues signed requests to the Carts API. |
 | Public HTTPS callback | The agent's Vercel project publishes CIMD, public JWKS, and `/callback`. After Auth0 consent, the browser follows that HTTPS callback, which forwards the response to the local runner. The runner validates state and issuer and exchanges the code using PKCE and its private key. |
 
-## Auth0 features pending on the demo tenant
+## Coming soon on the demo tenant
 
 | Feature | Effect on this demo |
 |---|---|
-| **Anonymous Sessions** | Guest browsing still works. With `GUEST_CARTS_ENABLED=0`, guests and agents cannot write a cart before sign-in. |
-| **Agents as Principals** | The agent uses plain CIMD and the API verifies the Poppy Session and the matching customer token. Agent attribution does not depend on an Auth0 agent principal or an `act` claim. |
+| **Guest carts** | The storefront's **Allow Anonymous Sessions** toggle is off. With `GUEST_CARTS_ENABLED=0`, guests can browse, but guests and agents must sign in before writing a cart. |
+| **Agents as Principals** | **Include agent subject claims** is off. The agent uses plain CIMD, and the API verifies the Poppy Session and matching customer token for attribution without an `act` claim. |
 
 Phase 1 configures browser join on the storefront for the hosted Poppy Playground. The hosted flow could not be completed from the demo VM because Playground's own human check failed. The verified Phase 2 flow uses direct API delegation and does **not** use browser join.
 

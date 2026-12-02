@@ -10,9 +10,9 @@ This read-only tour shows how the `poppy-liendo` demo tenant supports the signed
 
 ## 02. Verify Poppy on the API
 
-**Carts API → Settings:** This page shows the API identifier, but it does not expose a dedicated Poppy toggle. The [`auth0 poppy setup` CLI flow](tenant-setup.md#4-enable-poppy-for-a-public-store) configures `use_for_personal_agent_protocol`, which makes the API available to the protocol. The Management API readback confirmed `true` here. On a tenant missing the guest-cart and agent-claim entitlements, review the dry run and follow the [plain CIMD flag-only procedure](auth0-plain-cimd.md) instead of applying the full setup.
+**Carts API → Settings → Personal Agent Protocol:** **Available to Personal Agents (Beta)** is on, letting personal agents discover the API and request its permissions. The [`auth0 poppy setup` CLI flow](tenant-setup.md#4-enable-poppy-for-a-public-store) configures the corresponding `use_for_personal_agent_protocol` flag. On a tenant missing the guest-cart and agent-claim entitlements, review the dry run and follow the [plain CIMD flag-only procedure](auth0-plain-cimd.md) instead of applying the full setup.
 
-![Carts API Settings showing the API name and audience, not a Poppy toggle](assets/dashboard/02-carts-api-poppy-toggle.png)
+![Carts API Settings showing Available to Personal Agents turned on](assets/dashboard/02-carts-api-poppy-toggle.png)
 
 ## 03. Check the API permissions
 
@@ -40,15 +40,19 @@ This read-only tour shows how the `poppy-liendo` demo tenant supports the signed
 
 ## 07. Leave Anonymous Sessions off
 
-**Storefront → Settings:** No Anonymous Sessions toggle was found. The earlier Management API write returned HTTP 403 because `anonymous_sessions.active` was not enabled for the tenant, and the field was absent on readback. Anonymous Sessions would support tokens for true guest carts; in this demo guests can browse, but cart writes require sign-in.
+**Storefront → Settings → Anonymous Sessions (Early Access):** **Allow Anonymous Sessions** is off. This setting lets the storefront obtain session tokens before sign-in. The earlier Management API write for `anonymous_sessions.active` returned HTTP 403; seeing the toggle does not establish entitlement. Guests can browse the demo, but cart writes require sign-in.
 
-![Storefront Settings showing first-party ownership and Regular Web Application type](assets/dashboard/07-anonymous-sessions-unavailable.png)
+![Storefront Settings showing Allow Anonymous Sessions turned off](assets/dashboard/07-storefront-anonymous-sessions.png)
 
 ## 08. Verify the imported CIMD agent and callback
 
-**Applications → Otter Outfitters Shopping Agent → Settings:** This capture shows the imported application's Settings, not the metadata URL or callback. For both, check the public [Client ID Metadata Document](https://poppy-otter-outfitters-agent.vercel.app/agent.json): its exact HTTPS URL identifies the agent, and `https://poppy-otter-outfitters-agent.vercel.app/callback` relays the consent response to the local runner, which validates it before exchanging the code with PKCE.
+**Applications → Otter Outfitters Shopping Agent → Settings:** The **External Client ID** is the exact HTTPS URL of the public [Client ID Metadata Document](https://poppy-otter-outfitters-agent.vercel.app/agent.json), which identifies the imported agent.
 
-![Imported shopping agent Settings](assets/dashboard/08-agent-cimd-and-callback.png)
+![Imported shopping agent Settings showing the public CIMD URL as the External Client ID](assets/dashboard/08a-agent-cimd-metadata.png)
+
+**Shopping Agent → URLs:** **Allowed Callback URLs** lists `https://poppy-otter-outfitters-agent.vercel.app/callback`. This callback relays the consent response to the local runner, which validates it before exchanging the code with PKCE.
+
+![Imported shopping agent URLs showing the allowed HTTPS callback](assets/dashboard/08b-agent-callback.png)
 
 ## 09. Check Private Key JWT and the public JWKS URI
 
@@ -70,8 +74,8 @@ This read-only tour shows how the `poppy-liendo` demo tenant supports the signed
 
 ## 12. Check tenant CIMD registration and company domains
 
-**Tenant Settings → Advanced:** **Client ID Metadata Document (CIMD) Registration** is on, allowing clients to be identified by an HTTPS metadata document. **Dynamic CIMD Registration** is off; this demo uses a plain import. The **Personal Agent Company Domains (Beta)** heading is visible at the bottom of the capture, but its values are below the fold. This setting associates the storefront company domain with the tenant's Personal Agent discovery; the readback for this demo includes `poppy-otter-outfitters.vercel.app`. The separate Early Access **Agents** page is not where this imported CIMD client is configured.
+**Tenant Settings → Advanced:** **Client ID Metadata Document (CIMD) Registration** is on, allowing clients to be identified by an HTTPS metadata document. **Dynamic CIMD Registration (Early Access)** is off; this demo uses a manual import. **Personal Agent Company Domains (Beta)** lists `poppy-otter-outfitters.vercel.app`, associating the storefront domain with this tenant for Personal Agent discovery.
 
-![CIMD Registration on, Dynamic CIMD Registration off, and the Personal Agent Company Domains heading](assets/dashboard/12-company-domains.png)
+![CIMD Registration on, Dynamic CIMD Registration off, and the Outfitters hostname in Personal Agent Company Domains](assets/dashboard/12-company-domains.png)
 
-Anonymous Sessions and Agents as Principals are **Coming soon** for this demo. See [issue #2](https://github.com/focusOtter/poppy-otter-outfitters/issues/2) for the write results. To see a hosted consent prompt during a shopping trip, follow the [Devin harness guide](harness.md).
+Guest carts and Agents as Principals are **Coming soon** for this demo. See [issue #2](https://github.com/focusOtter/poppy-otter-outfitters/issues/2) for the earlier write results. To see a hosted consent prompt during a shopping trip, follow the [Devin harness guide](harness.md).

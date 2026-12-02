@@ -66,7 +66,8 @@ export default function WhyPoppyPage() {
       <aside className={styles.pending} aria-labelledby="coming-soon-heading">
         <h2 id="coming-soon-heading">Coming soon</h2>
         <p>
-          <strong>Guest carts:</strong> browsing works now, but cart writes require sign-in in the live demo.
+          <strong>Guest carts:</strong> Anonymous Sessions are off in this demo. You can browse without signing in, but
+          cart writes require sign-in.
           <br /><strong>Agents as Principals (<code>act</code> claims):</strong> today, attribution comes from verified
           Poppy Sessions, not an <code>act</code> claim.
         </p>
