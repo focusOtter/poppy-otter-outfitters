@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { createInterface } from 'node:readline';
 import { gateway } from 'ai';
 import { callbackUrl, createIdentity, createSession, discover, startSignIn } from './protocol.mjs';
 import { createShop, defaultModel, runShopping } from './shop.mjs';
@@ -73,17 +74,38 @@ function required(name) {
   return value;
 }
 
+async function waitForDisconnect() {
+  const input = createInterface({ input: process.stdin });
+  try {
+    console.log('Disconnect this agent in the storefront, then press Enter.');
+    for await (const line of input) {
+      if (line === '') return;
+    }
+    throw Error('Disconnect check stopped before confirmation.');
+  } finally {
+    input.close();
+  }
+}
+
 async function main() {
   const [command, ...args] = process.argv.slice(2);
   if (command !== 'serve' && command !== 'shop') {
-    throw Error('Use node cli.mjs serve or node cli.mjs shop [--checkout] "<shopping request>".');
+    throw Error('Use node cli.mjs serve or node cli.mjs shop [--checkout [--verify-disconnect]] "<shopping request>".');
+  }
+  let allowCheckout = false;
+  let verifyDisconnect = false;
+  if (command === 'shop') {
+    while (args[0] === '--checkout' || args[0] === '--verify-disconnect') {
+      if (args.shift() === '--checkout') allowCheckout = true;
+      else verifyDisconnect = true;
+    }
+    if (verifyDisconnect && !allowCheckout) throw Error('Disconnect check requires --checkout.');
   }
   const key = JSON.parse(await readFile(required('AGENT_KEY_FILE'), 'utf8'));
   const identity = await createIdentity(required('AGENT_ORIGIN'), key);
   if (command === 'serve') return publish(identity);
 
-  const allowCheckout = args[0] === '--checkout';
-  const prompt = args.slice(allowCheckout ? 1 : 0).join(' ').trim();
+  const prompt = args.join(' ').trim();
   if (!prompt) throw Error('Supply a shopping request.');
   const api = required('AGENT_API_ORIGIN');
   const company = await discover({
@@ -102,13 +124,17 @@ async function main() {
     model: gateway(process.env.AGENT_MODEL || defaultModel),
     approve: async scopes => approve(await startSignIn(company, identity, scopes)),
   });
-  console.log('Agent: finished');
+  if (verifyDisconnect) {
+    await shop.verifyDisconnect(waitForDisconnect);
+  } else {
+    console.log('Agent: finished');
+  }
 }
 
 try {
   await main();
 } catch (error) {
-  const text = /^Set [A-Z_]+ before|^Use node cli\.mjs|^Supply a shopping request\./.test(error?.message ?? '') ?
+  const text = /^Set [A-Z_]+ before|^Use node cli\.mjs|^Supply a shopping request\.|^Disconnect check (?:requires|did not get|stopped before)/.test(error?.message ?? '') ?
     error.message : 'Agent stopped: discovery, consent, model, or transport failed. See the setup guide.';
   console.error(text);
   process.exitCode = 1;

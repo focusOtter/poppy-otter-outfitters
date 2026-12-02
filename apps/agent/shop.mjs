@@ -73,6 +73,8 @@ export function createShop(company, session, { allowCheckout = false, fetcher = 
   let authorization;
   let requestedScope;
   let orderAttempted = false;
+  let checkedOut = false;
+  let cartProduct;
   let dpopNonce;
   const orderKey = randomUUID();
 
@@ -119,12 +121,25 @@ export function createShop(company, session, { allowCheckout = false, fetcher = 
       requestedScope ??= scope;
       return { signInRequired: true, scope };
     }
-    return { status: response.status, data: await response.json() };
+    const data = await response.json();
+    if (name === 'setCartItem' && response.ok && body.quantity > 0) cartProduct = body.productId;
+    if (name === 'placeOrder' && response.status === 201) checkedOut = true;
+    return { status: response.status, data };
   }
 
   return {
     operations,
     call,
+    async verifyDisconnect(confirm) {
+      if (!checkedOut || !cartProduct || !authorization?.scopes.has('cart:write')) {
+        throw Error('Disconnect check requires a successful cart write and checkout.');
+      }
+      await confirm();
+      const result = await call('setCartItem', { productId: cartProduct, quantity: 0 });
+      if (result.status !== 400 || result.data?.error !== 'session_ended') {
+        throw Error('Disconnect check did not get session_ended from the Carts API.');
+      }
+    },
     get scopesToRequest() {
       return requestedScope ? [...new Set([...(authorization?.scopes ?? []), requestedScope])] : [];
     },

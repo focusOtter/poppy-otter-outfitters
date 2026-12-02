@@ -4,7 +4,7 @@ Devin is the harness: it runs the [shopping CLI](../apps/agent/README.md), repor
 
 ## Prepare the session
 
-1. Open this repository in Devin and have it follow [the shopper skill](../.agents/skills/otter-outfitters-shopper/SKILL.md). Use Node.js 22 or later and run `npm --prefix apps/agent ci` from the repo root.
+1. Open this repository in Devin and have it follow [the shopper skill](../.agents/skills/otter-outfitters-shopper/SKILL.md). Use Node.js 22 or later. From the repo root run `npm --prefix apps/agent ci` for just the runner, or `npm run install:all` for all apps, including the runner.
 2. Make the three [secrets below](#secrets-you-need) available to this Devin session before starting the CLI.
 3. Keep the browser on the same machine as the CLI. The agent opens Auth0 in that browser; the public HTTPS callback forwards the approval response to the CLI's loopback listener on port 4173.
 
@@ -39,6 +39,8 @@ For your own agent, write the first two values into a private directory outside 
 
 Use `agent.jwk` as the `AGENT_KEY_FILE` when publishing your agent with `cli.mjs serve`. Save the contents of `agent.jwk` and `pairwise-secret` to the corresponding secure Devin secrets, omitting the trailing newline from the pairwise secret. Keep any local copies private. In the shopping command below, replace the four demo URLs with the origins and Auth0 issuer for your deployment.
 
+**Use a deployment that advertises its own identity.** The storefront hostname must match the domain and resource in its discovery documents, and the deployment must have its own allowed storefront callback in Auth0. The Outfitters PR preview advertises the production identity and storefront sign-in returns to production, so changing only `AGENT_STORE_ORIGIN` to the preview fails the CLI's discovery check. Use the production demo below or your own configured deployment; use a preview only if it has its own discovery identity and allowed callbacks.
+
 ## Try it
 
 Ask Devin: **Find a dry bag at Otter Outfitters and add one to my cart. Pause when I need to approve.** Run the following from the repo root in a persistent Bash shell. This writes the injected key to a private temporary file for the existing CLI and removes it when the shell exits.
@@ -65,8 +67,22 @@ Ask Devin: **Find a dry bag at Otter Outfitters and add one to my cart. Pause wh
 ```
 
 - **Browse:** `GET /products: HTTP 200` needs no customer sign-in.
-- **Cart:** Expect `POST /cart/items: HTTP 401` and then `Approval: waiting for browser`. In Devin's Computer tab, review the Auth0 consent request and approve or decline yourself. After approval the normal retry returns `HTTP 200`.
-- **Optional simulated checkout:** To show both approvals in one run, use `shop --checkout "Find a dry bag and place a simulated order for it."` instead. When Auth0 asks for `orders:write`, stop again for the human. `POST /orders: HTTP 201` confirms the simulated order. The receipt should say **Placed by agent**; [Activity](https://poppy-otter-outfitters.vercel.app/activity) shows **Personal agent** and **You** once the customer signs in.
+- **Cart:** Expect `POST /cart/items: HTTP 401` and then `Approval: waiting for browser`. In Devin's Computer tab, review the Auth0 consent request and approve or decline yourself. On the demo, Auth0 displays **“Write: cart your write”** for `cart:write`. After approval the normal retry returns `HTTP 200`.
+- **Optional simulated checkout:** To show both approvals in one run, use `shop --checkout "Find a dry bag and place a simulated order for it."` instead. Stop again for the human at the separate order approval. On the demo, Auth0 displays **“Write: cart and orders your write”** when the request adds `orders:write` to `cart:write`. These labels are a quirk of Auth0's hosted consent text. `POST /orders: HTTP 201` confirms the simulated order. The receipt should say **Placed by agent**; [Activity](https://poppy-otter-outfitters.vercel.app/activity) shows **Personal agent** and **You** once the customer signs in.
+
+## Verify disconnect
+
+To show that the Carts API refuses another request from the **same** session, replace the last line of the shell block with:
+
+```bash
+node apps/agent/cli.mjs shop --checkout --verify-disconnect "Find a dry bag and place a simulated order for it."
+```
+
+1. After the order returns `201`, leave the CLI running at **“Disconnect this agent in the storefront, then press Enter.”** Without the flag, the CLI exits and the next invocation starts a new session.
+2. As the customer, open [Connected agents](https://poppy-otter-outfitters.vercel.app/agents). Click **Disconnect** for the session from this run (match its last-active time and order count). Confirm it changes from **Connected** to **Disconnected**.
+3. Press Enter in the CLI. It sends a signed cart write with quantity zero for the purchased item using the same session and logs `POST /cart/items: HTTP 400`. The CLI checks that the API error is `session_ended` without printing the response body, and exits with an error if that exact refusal did not occur.
+
+Disconnect ends the stored API session. It does not revoke the OAuth grant or access token, sign the customer out, or prevent the agent from starting a new session.
 
 Record the CLI's normal status output, not setup commands, credential entry or browser address bars. If approval fails, don't reuse or share the authorization URL. See [Auth0 setup](auth0-plain-cimd.md) for discovery and callback troubleshooting.
 
