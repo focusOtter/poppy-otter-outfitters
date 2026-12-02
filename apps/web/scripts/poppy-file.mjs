@@ -61,6 +61,8 @@ function hostOf(value) {
  */
 export function storeDomain(doc, env) {
   const previewHost = env.VERCEL_ENV === "preview" && (text(env.VERCEL_BRANCH_URL) || text(env.VERCEL_URL));
+  const configuredPreviewHost = previewHost && hostOf(text(env.APP_BASE_URL).split(",")[0]);
+  if (configuredPreviewHost && configuredPreviewHost !== text(env.VERCEL_PROJECT_PRODUCTION_URL)) return configuredPreviewHost;
   const deploymentHost = !text(env.APP_BASE_URL) && (text(env.VERCEL_PROJECT_PRODUCTION_URL) || text(env.VERCEL_URL));
   return previewHost || text(env.POPPY_DOMAIN) || deploymentHost || text(doc?.organization?.domain) || hostOf(text(env.APP_BASE_URL));
 }

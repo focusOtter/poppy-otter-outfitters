@@ -122,6 +122,16 @@ describe('helpers', () => {
     assert.equal(storeDomain(cliFile(), { VERCEL_PROJECT_PRODUCTION_URL: 'new-shop.example' }), 'new-shop.example');
   });
 
+  test('a preview keeps its explicitly configured storefront domain', () => {
+    const env = {
+      ...ENV, VERCEL_ENV: 'preview', VERCEL_BRANCH_URL: 'branch.example',
+      VERCEL_PROJECT_PRODUCTION_URL: 'shop.example', APP_BASE_URL: 'https://qa.shop.example',
+      POPPY_DOMAIN: 'shop.example',
+    };
+    assert.equal(storeDomain(cliFile(), env), 'qa.shop.example');
+    assert.equal(configFromEnv(example(), env).organization.domain, 'qa.shop.example');
+  });
+
   test('checkPoppyFile wants protocol 1.0, the issuer, the browser session endpoint and a name', () => {
     assert.equal(checkPoppyFile(cliFile()).organization.name, 'Shop');
     assert.throws(() => checkPoppyFile({ ...cliFile(), protocol_version: '0.4' }), /protocol_version is "0\.4"/);

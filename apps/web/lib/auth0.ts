@@ -7,16 +7,22 @@ import { PoppyError, PoppyErrorCode } from "@auth0/nextjs-auth0/errors";
 // from disk, so the build bundles it into proxy.ts and the app. Needs "resolveJsonModule".
 import poppyFile from "../poppy.json";
 
-// Vercel previews use their own branch alias, not settings copied from production.
+// Vercel previews use their configured domain, or the branch alias if they inherited production's URL.
 const previewHost = process.env.VERCEL_ENV === "preview"
   ? process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL
   : undefined;
 const deploymentHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
-const deployedBaseUrl = previewHost ? `https://${previewHost}` :
+const configuredPreviewHost = previewHost && process.env.APP_BASE_URL
+  ? new URL(process.env.APP_BASE_URL.split(",")[0].trim()).hostname
+  : undefined;
+const ownPreviewHost = configuredPreviewHost && configuredPreviewHost !== process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? configuredPreviewHost
+  : undefined;
+const deployedBaseUrl = previewHost ? (ownPreviewHost ? undefined : `https://${previewHost}`) :
   !process.env.APP_BASE_URL && deploymentHost ? `https://${deploymentHost}` : undefined;
 
 function storeDomain(): string {
-  if (previewHost) return previewHost;
+  if (previewHost) return ownPreviewHost || previewHost;
   if (process.env.POPPY_DOMAIN) return process.env.POPPY_DOMAIN;
   if (deployedBaseUrl) return new URL(deployedBaseUrl).hostname;
   if (poppyFile.organization.domain) return poppyFile.organization.domain;
