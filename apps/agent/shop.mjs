@@ -78,7 +78,7 @@ export function createShop(company, session, { allowCheckout = false, fetcher = 
   let dpopNonce;
   const orderKey = randomUUID();
 
-  async function call(name, input = {}) {
+  async function call(name, input = {}, replayCheckout = false) {
     const operation = operations.get(name);
     if (!operation) throw Error('This shopping operation was not enabled.');
     const { method, scope } = operation;
@@ -88,7 +88,7 @@ export function createShop(company, session, { allowCheckout = false, fetcher = 
       return { signInRequired: true, scope };
     }
     if (name === 'placeOrder') {
-      if (orderAttempted) return { error: 'Checkout already attempted. Check your orders before trying again.' };
+      if (orderAttempted && !replayCheckout) return { error: 'Checkout already attempted. Check your orders before trying again.' };
       orderAttempted = true;
     }
     const token = scope ? authorization?.token : undefined;
@@ -129,13 +129,15 @@ export function createShop(company, session, { allowCheckout = false, fetcher = 
 
   return {
     operations,
-    call,
+    call: (name, input) => call(name, input),
     async verifyDisconnect(confirm) {
-      if (!checkedOut || !cartProduct || !authorization?.scopes.has('cart:write')) {
+      if (!checkedOut || !cartProduct) {
         throw Error('Disconnect check requires a successful cart write and checkout.');
       }
       await confirm();
-      const result = await call('setCartItem', { productId: cartProduct, quantity: 0 });
+      const result = authorization.scopes.has('cart:write')
+        ? await call('setCartItem', { productId: cartProduct, quantity: 0 })
+        : await call('placeOrder', {}, true);
       if (result.status !== 400 || result.data?.error !== 'session_ended') {
         throw Error('Disconnect check did not get session_ended from the Carts API.');
       }

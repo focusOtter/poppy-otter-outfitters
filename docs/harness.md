@@ -80,7 +80,7 @@ node apps/agent/cli.mjs shop --checkout --verify-disconnect "Find a dry bag and 
 
 1. After the order returns `201`, leave the CLI running at **“Disconnect this agent in the storefront, then press Enter.”** Without the flag, the CLI exits and the next invocation starts a new session.
 2. As the customer, open [Connected agents](https://poppy-otter-outfitters.vercel.app/agents). Click **Disconnect** for the session from this run (match its last-active time and order count). Confirm it changes from **Connected** to **Disconnected**.
-3. Press Enter in the CLI. It sends a signed cart write with quantity zero for the purchased item using the same session and logs `POST /cart/items: HTTP 400`. The CLI checks that the API error is `session_ended` without printing the response body, and exits with an error if that exact refusal did not occur.
+3. Press Enter in the CLI. On the demo it sends a signed cart write with quantity zero for a product added during this run using the same session and logs `POST /cart/items: HTTP 400`. If your deployment allows guest carts and the agent only received checkout permission, the CLI instead retries checkout with the same idempotency key and expects `POST /orders: HTTP 400`. The CLI checks that the API error is `session_ended` without printing the response body, and exits with an error if that exact refusal did not occur.
 
 Disconnect ends the stored API session. It does not revoke the OAuth grant or access token, sign the customer out, or prevent the agent from starting a new session.
 

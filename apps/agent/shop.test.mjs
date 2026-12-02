@@ -233,33 +233,38 @@ test('the shopping loop keeps earlier tool results across cart and checkout appr
   assert.equal(results[2].steps[0].toolResults[0].output.data.placedVia, ctx.identity.clientId);
 });
 
-test('disconnect verification waits for the customer, then a same-session cart write gets 400 session_ended', async (t) => {
-  const ctx = await lab(t, { guestCartsEnabled: false });
-  const requests = [];
-  const shop = createShop(ctx.company, ctx.session, {
-    allowCheckout: true, fetcher: ctx.fetcher, onResponse: entry => requests.push(entry),
+for (const guestCartsEnabled of [false, true]) {
+  test(`disconnect verification gets 400 session_ended after checkout (guest carts: ${guestCartsEnabled})`, async (t) => {
+    const ctx = await lab(t, { guestCartsEnabled });
+    const requests = [];
+    const shop = createShop(ctx.company, ctx.session, {
+      allowCheckout: true, fetcher: ctx.fetcher, onResponse: entry => requests.push(entry),
+    });
+    const item = { productId: 'eddy-rolltop', quantity: 1 };
+    await assert.rejects(shop.verifyDisconnect(() => assert.fail('must not prompt before checkout')), /successful cart write and checkout/);
+    if (!guestCartsEnabled) {
+      assert.deepEqual(await shop.call('setCartItem', item), { signInRequired: true, scope: 'cart:write' });
+      await ctx.consent(shop);
+    }
+    assert.equal((await shop.call('setCartItem', item)).status, 200);
+    assert.deepEqual(await shop.call('placeOrder'), { signInRequired: true, scope: 'orders:write' });
+    assert.deepEqual(shop.scopesToRequest, guestCartsEnabled ? ['orders:write'] : ['cart:write', 'orders:write']);
+    await ctx.consent(shop);
+    assert.equal((await shop.call('placeOrder')).status, 201);
+    const headers = { authorization: 'Bearer ' + await ctx.issueToken(human, 'openid') };
+    await shop.verifyDisconnect(async () => {
+      assert.equal(requests.at(-1).status, 201);
+      const response = await ctx.fetcher(api + '/agents', { headers });
+      const { agents: [agent] } = await response.json();
+      const ended = await ctx.fetcher(api + '/agents/' + encodeURIComponent(agent.sessionKey), { method: 'DELETE', headers });
+      assert.equal(ended.status, 200);
+    });
+    assert.deepEqual(requests.slice(-2), [
+      { method: 'POST', path: '/orders', status: 201 },
+      { method: 'POST', path: guestCartsEnabled ? '/orders' : '/cart/items', status: 400 },
+    ]);
   });
-  const item = { productId: 'eddy-rolltop', quantity: 1 };
-  await assert.rejects(shop.verifyDisconnect(() => assert.fail('must not prompt before checkout')), /successful cart write and checkout/);
-  assert.deepEqual(await shop.call('setCartItem', item), { signInRequired: true, scope: 'cart:write' });
-  await ctx.consent(shop);
-  assert.equal((await shop.call('setCartItem', item)).status, 200);
-  assert.deepEqual(await shop.call('placeOrder'), { signInRequired: true, scope: 'orders:write' });
-  await ctx.consent(shop);
-  assert.equal((await shop.call('placeOrder')).status, 201);
-  const headers = { authorization: 'Bearer ' + await ctx.issueToken(human, 'openid') };
-  await shop.verifyDisconnect(async () => {
-    assert.equal(requests.at(-1).status, 201);
-    const response = await ctx.fetcher(api + '/agents', { headers });
-    const { agents: [agent] } = await response.json();
-    const ended = await ctx.fetcher(api + '/agents/' + encodeURIComponent(agent.sessionKey), { method: 'DELETE', headers });
-    assert.equal(ended.status, 200);
-  });
-  assert.deepEqual(requests.slice(-2), [
-    { method: 'POST', path: '/orders', status: 201 },
-    { method: 'POST', path: '/cart/items', status: 400 },
-  ]);
-});
+}
 
 test('request proof omits query, binds an access token, and preserves the cart Session across calls', async (t) => {
   const { session } = await lab(t);
