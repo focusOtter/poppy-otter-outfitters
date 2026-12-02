@@ -1,23 +1,77 @@
 # Auth0 dashboard setup for Otter Outfitters
 
-Use the `poppy-liendo` demo tenant. This is a read-only tour of the setup used by the signed-in personal-agent flow, not a request to change the live tenant. For provisioning a different tenant, follow the [plain CIMD runbook](auth0-plain-cimd.md), and review the plan before applying it. Some beta settings are verified with targeted Management API readbacks because dashboard coverage varies by tenant.
+This read-only tour shows how the `poppy-liendo` demo tenant supports the signed-in personal-agent flow. For a different tenant, follow the [plain CIMD runbook](auth0-plain-cimd.md) and review the setup plan before applying it. Some settings are verified through Management API readbacks rather than in the dashboard.
 
-The screenshots below are pending. Capture from the existing signed-in Aside session without saving settings or revealing secrets. In **every** frame, crop the browser chrome and redact account emails, names or avatars tied to an individual, tokens, client secrets, credentials and unrelated tenant or resource details. Leave the documented public demo URLs and the settings under discussion visible.
+## 01. Find the Carts API
 
-| # | Page and field to capture | What it does | Screenshot placeholder and additional redaction |
-|---|---|---|---|
-| 01 | **Applications → APIs**: API list, with **Otter Outfitters Carts API** visible. | Identifies the API the agent shops through; the production audience is `https://poppy-otter-outfitters-api.vercel.app`. | `docs/assets/dashboard/01-apis-list.png`. Crop away unrelated APIs. |
-| 02 | **Applications → APIs → Otter Outfitters Carts API → Settings**: the Poppy API toggle, on. Management API field: `use_for_personal_agent_protocol: true`. | Makes the Carts API available for the Personal Agent Protocol; it doesn't turn on the other beta features. | `docs/assets/dashboard/02-carts-api-poppy-toggle.png`. Crop unrelated API settings. If the toggle isn't shown, use a sanitized read-only field result instead. |
-| 03 | **Carts API → Permissions**: `cart:write`, `orders:read`, `orders:write` and their descriptions. | Defines distinct actions an agent can request and the Carts API can enforce. | `docs/assets/dashboard/03-carts-api-permissions.png`. Crop unrelated permissions. |
-| 04 | **Carts API → Settings**: Agents as Principals / `agent_subject_claims`, unavailable on this demo. | This separate entitlement enables Auth0-issued agent subject claims; our plain CIMD flow doesn't need them. | `docs/assets/dashboard/04-agents-as-principals-unavailable.png`. If absent in the UI, capture sanitized GET output showing the field unset rather than staging a write. |
-| 05 | **Applications → Applications**: **Otter Outfitters Storefront**, a Regular Web Application. | Identifies the application customers use to sign in to the website. | `docs/assets/dashboard/05-applications-list.png`. Crop unrelated apps; redact internal client IDs if displayed. |
-| 06 | **Otter Outfitters Storefront → Settings → Application URIs**: Allowed Callback URLs, with `https://poppy-otter-outfitters.vercel.app/auth/callback`. | Returns the signed-in customer to the storefront; this is not the agent's callback. | `docs/assets/dashboard/06-storefront-callbacks.png`. Keep the client-secret area out of frame, and hide non-demo URLs. |
-| 07 | **Storefront → Settings**: Anonymous Sessions, unavailable on this demo; `anonymous_sessions.active` is not set. | Would let the storefront obtain anonymous-session tokens for true guest carts. This demo lets guests browse but requires sign-in for cart writes. | `docs/assets/dashboard/07-anonymous-sessions-unavailable.png`. If absent in the UI, use a sanitized read-only result. Don't toggle anything to reproduce the rejection. |
-| 08 | **Applications → imported Otter Outfitters Shopping Agent → Settings**: plain CIMD external client ID `https://poppy-otter-outfitters-agent.vercel.app/agent.json` and callback `https://poppy-otter-outfitters-agent.vercel.app/callback`. | The exact HTTPS metadata URL identifies the imported agent. Its HTTPS callback forwards the consent response to the local runner, which validates it and exchanges the code with PKCE. | `docs/assets/dashboard/08-agent-cimd-and-callback.png`. Hide internal client IDs, non-demo URLs and anything from a live OAuth response. If the external ID isn't shown, use a sanitized CIMD readback. |
-| 09 | **Imported agent → Credentials**: Private Key JWT (`private_key_jwt`), ES256 and the public JWKS URL `https://poppy-otter-outfitters-agent.vercel.app/jwks.json`. | Lets Auth0 verify client assertions signed by the runner without sharing the private key. | `docs/assets/dashboard/09-agent-private-key-jwt.png`. Never reveal a credential; show the public URL, not key material. If the dashboard omits these fields, use sanitized public CIMD metadata. |
-| 10 | **Imported agent → APIs / API Access**: Carts API user grant with `cart:write`, `orders:read`, `orders:write`. | Lets this agent request those scopes; the user still decides what to approve at runtime. | `docs/assets/dashboard/10-agent-carts-api-grant.png`. Redact internal grant and client IDs. If the grant isn't shown, use a sanitized Management API readback. |
-| 11 | **Authentication → Database → Username-Password-Authentication**: domain-level connection (`is_domain_connection: true`). | Supplies a sign-in connection for the third-party CIMD client; changing it affects more than this demo. | `docs/assets/dashboard/11-domain-level-connection.png`. Do not open the Users tab; redact unrelated connection details. If not shown, use a sanitized Management API readback. |
-| 12 | **Settings → Advanced → Personal Agent Company Domains (BETA)**: `poppy-otter-outfitters.vercel.app`. | Associates the storefront company domain with the tenant's Personal Agent discovery. | `docs/assets/dashboard/12-company-domains.png`. Crop unrelated domains and advanced settings. |
-| 13 | **Auth0 hosted consent** (optional, not a dashboard toggle): stop on the cart approval prompt before accepting. | Shows where the customer decides whether to allow the requested cart permission. | `docs/assets/dashboard/13-cart-consent-preview.png`. Hide the entire address bar and crop or redact email, avatar and any OAuth parameters; never capture sign-in entry. |
+**Applications → APIs:** Open **Otter Outfitters Carts API**, the API the agent shops through. Its production audience is `https://poppy-otter-outfitters-api.vercel.app`.
 
-The [plain CIMD runbook](auth0-plain-cimd.md) covers approved import and readback when a setting is CLI-only. Do not enable dynamic CIMD registration for this demo. Anonymous Sessions and Agents as Principals are **Coming soon**; the latest write results are tracked in [issue #2](https://github.com/focusOtter/poppy-otter-outfitters/issues/2).
+![Otter Outfitters Carts API on the APIs list](assets/dashboard/01-apis-list.png)
+
+## 02. Verify Poppy on the API
+
+**Carts API → Settings:** This page shows the API identifier, but it does not expose a dedicated Poppy toggle. The [`auth0 poppy setup` CLI flow](tenant-setup.md#4-enable-poppy-for-a-public-store) configures `use_for_personal_agent_protocol`, which makes the API available to the protocol. The Management API readback confirmed `true` here. On a tenant missing the guest-cart and agent-claim entitlements, review the dry run and follow the [plain CIMD flag-only procedure](auth0-plain-cimd.md) instead of applying the full setup.
+
+![Carts API Settings showing the API name and audience, not a Poppy toggle](assets/dashboard/02-carts-api-poppy-toggle.png)
+
+## 03. Check the API permissions
+
+**Carts API → Permissions:** `cart:write`, `orders:read`, and `orders:write` define the actions the shopping agent can request and the API can enforce. The API also lists `poppy:browser-sign-in`, which the CLI shopping flow does not request. Checkout in this demo is simulated.
+
+![Carts API permissions and their descriptions](assets/dashboard/03-carts-api-permissions.png)
+
+## 04. Leave Agents as Principals off
+
+**Carts API → Settings → Access Token Settings:** **Include agent subject claims** is off. It would add claims that distinguish users, services, and agents in access tokens. The earlier Management API write for `agent_subject_claims` returned HTTP 403 (`operation_not_supported`); the presence of the toggle does not establish availability. The nearby **Anonymous Access Token Lifetime** field is not an enablement switch.
+
+![Include agent subject claims shown off below the Early Access anonymous token lifetime field](assets/dashboard/04-agents-as-principals-unavailable.png)
+
+## 05. Distinguish the storefront from the agent
+
+**Applications → Applications:** **Otter Outfitters Storefront** is the Regular Web Application customers sign in to. **Otter Outfitters Shopping Agent** is the separate imported client, marked **Third-party** and **CIMD**.
+
+![The storefront and imported shopping agent on the Applications list](assets/dashboard/05-applications-list.png)
+
+## 06. Check the storefront redirect URLs
+
+**Storefront → URLs:** The allowed callback `https://poppy-otter-outfitters.vercel.app/auth/callback` returns the customer to the storefront after sign-in. The logout URL and allowed web origin use the storefront origin. These are separate from the agent callback.
+
+![Storefront callback, logout URL, and allowed web origin](assets/dashboard/06-storefront-callbacks.png)
+
+## 07. Leave Anonymous Sessions off
+
+**Storefront → Settings:** No Anonymous Sessions toggle was found. The earlier Management API write returned HTTP 403 because `anonymous_sessions.active` was not enabled for the tenant, and the field was absent on readback. Anonymous Sessions would support tokens for true guest carts; in this demo guests can browse, but cart writes require sign-in.
+
+![Storefront Settings showing first-party ownership and Regular Web Application type](assets/dashboard/07-anonymous-sessions-unavailable.png)
+
+## 08. Verify the imported CIMD agent and callback
+
+**Applications → Otter Outfitters Shopping Agent → Settings:** This capture shows the imported application's Settings, not the metadata URL or callback. For both, check the public [Client ID Metadata Document](https://poppy-otter-outfitters-agent.vercel.app/agent.json): its exact HTTPS URL identifies the agent, and `https://poppy-otter-outfitters-agent.vercel.app/callback` relays the consent response to the local runner, which validates it before exchanging the code with PKCE.
+
+![Imported shopping agent Settings](assets/dashboard/08-agent-cimd-and-callback.png)
+
+## 09. Check Private Key JWT and the public JWKS URI
+
+**Imported agent → Credentials:** The **Third-party** and **CIMD** badges identify the imported client. **Private Key JWT** (`private_key_jwt`, labeled **Enterprise** in the dashboard) uses an ES256 key and the public JWKS URI `https://poppy-otter-outfitters-agent.vercel.app/jwks.json` so Auth0 can verify client assertions without receiving the private key.
+
+![Imported agent Credentials showing Private Key JWT, ES256, and the public JWKS URI](assets/dashboard/09-agent-private-key-jwt.png)
+
+## 10. Check the agent's Carts API grant
+
+**Carts API → Application Access:** The access policy shows **All apps allowed** for user-delegated access, **Per-app authorization** for client access, and **No apps allowed** for anonymous access. The third-party shopping agent row shows **3 / 4 permissions granted** under user-delegated access: `cart:write`, `orders:read`, and `orders:write`. The grant lets the agent request those scopes; the user still decides what to approve.
+
+![Carts API access policies and the shopping agent's three user-delegated permissions](assets/dashboard/10-agent-carts-api-grant.png)
+
+## 11. Check the domain-level connection
+
+**Authentication → Database → Username-Password-Authentication → Settings:** **Promote Connection to Domain Level** is on (`is_domain_connection: true`). This makes the sign-in connection available to the tenant's third-party apps, including the imported agent.
+
+![Promote Connection to Domain Level enabled for Username-Password-Authentication](assets/dashboard/11-domain-level-connection.png)
+
+## 12. Check tenant CIMD registration and company domains
+
+**Tenant Settings → Advanced:** **Client ID Metadata Document (CIMD) Registration** is on, allowing clients to be identified by an HTTPS metadata document. **Dynamic CIMD Registration** is off; this demo uses a plain import. The **Personal Agent Company Domains (Beta)** heading is visible at the bottom of the capture, but its values are below the fold. This setting associates the storefront company domain with the tenant's Personal Agent discovery; the readback for this demo includes `poppy-otter-outfitters.vercel.app`. The separate Early Access **Agents** page is not where this imported CIMD client is configured.
+
+![CIMD Registration on, Dynamic CIMD Registration off, and the Personal Agent Company Domains heading](assets/dashboard/12-company-domains.png)
+
+Anonymous Sessions and Agents as Principals are **Coming soon** for this demo. See [issue #2](https://github.com/focusOtter/poppy-otter-outfitters/issues/2) for the write results. To see a hosted consent prompt during a shopping trip, follow the [Devin harness guide](harness.md).
