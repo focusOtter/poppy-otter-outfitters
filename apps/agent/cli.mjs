@@ -1,10 +1,12 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
+import { constants } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
 import { gateway } from 'ai';
 import { callbackUrl, createIdentity, createSession, discover, startSignIn } from './protocol.mjs';
-import { createShop, defaultModel, runShopping } from './shop.mjs';
+import { createShop, defaultModel, runCheckout, runShopping } from './shop.mjs';
 
 async function listen(server, port, host) {
   await new Promise((resolve, reject) => {
@@ -33,8 +35,7 @@ async function publish(identity) {
   console.log('Agent metadata and public JWKS are ready behind the configured HTTPS origin.');
 }
 
-async function approve(transaction) {
-  const local = new URL(callbackUrl);
+export async function approve(transaction, { local = new URL(callbackUrl), openBrowser = spawn } = {}) {
   const { promise, resolve, reject } = Promise.withResolvers();
   const server = createServer(async (req, res) => {
     const url = new URL(local.origin + req.url);
@@ -49,12 +50,24 @@ async function approve(transaction) {
       reject(error);
     }
   });
-  await listen(server, Number(local.port), local.hostname);
+  try {
+    await listen(server, Number(local.port), local.hostname);
+  } catch (error) {
+    if (error.code !== 'EADDRINUSE') throw error;
+    throw Error(`Approval callback port ${local.port} is busy. Stop the previous shopping run and try again.`);
+  }
   const timer = setTimeout(() => reject(Error('Agent approval timed out.')), 300000);
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+  const onSignal = (signal) => {
+    process.exitCode = 128 + constants.signals[signal];
+    reject(Error('Agent approval interrupted.'));
+  };
+  for (const signal of signals) process.once(signal, onSignal);
   try {
     const open = ({ linux: 'xdg-open', darwin: 'open' })[process.platform];
     if (!open) throw Error('This demo needs a desktop browser on Linux or macOS.');
-    const browser = spawn(open, [transaction.url.href], { stdio: 'ignore' });
+    const browser = openBrowser(open, [transaction.url.href], { stdio: 'ignore' });
+    browser.unref();
     browser.once('error', () => reject(Error('Could not open the approval browser.')));
     browser.once('exit', (code) => { if (code) reject(Error('Could not open the approval browser.')); });
     console.log('Approval: waiting for browser');
@@ -65,6 +78,7 @@ async function approve(transaction) {
       server.close(resolve);
       server.closeAllConnections();
     });
+    for (const signal of signals) process.removeListener(signal, onSignal);
   }
 }
 
@@ -119,7 +133,8 @@ async function main() {
     onResponse: ({ method, path, status }) => console.log(`${method} ${path}: HTTP ${status}`),
   });
   globalThis.AI_SDK_LOG_WARNINGS = false;
-  await runShopping(shop, {
+  const run = allowCheckout ? runCheckout : runShopping;
+  await run(shop, {
     prompt,
     model: gateway(process.env.AGENT_MODEL || defaultModel),
     approve: async scopes => approve(await startSignIn(company, identity, scopes)),
@@ -131,11 +146,13 @@ async function main() {
   }
 }
 
-try {
-  await main();
-} catch (error) {
-  const text = /^Set [A-Z_]+ before|^Use node cli\.mjs|^Supply a shopping request\.|^Disconnect check (?:requires|did not get|stopped before)/.test(error?.message ?? '') ?
-    error.message : 'Agent stopped: discovery, consent, model, or transport failed. See the setup guide.';
-  console.error(text);
-  process.exitCode = 1;
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  try {
+    await main();
+  } catch (error) {
+    const text = /^Set [A-Z_]+ before|^Use node cli\.mjs|^Supply a shopping request\.|^Disconnect check (?:requires|did not get|stopped before)|^Approval callback port \d+ is busy\.|^Agent approval interrupted\.|^Checkout (?:is not available|could not|needs one)/.test(error?.message ?? '') ?
+      error.message : 'Agent stopped: discovery, consent, model, or transport failed. See the setup guide.';
+    console.error(text);
+    process.exitCode ||= 1;
+  }
 }

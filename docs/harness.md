@@ -47,6 +47,8 @@ For your own deployment, use its configured storefront hostname for `AGENT_STORE
 
 Ask Devin: **Buy me a dry bag from Otter Outfitters.** The shopper skill pauses for each approval without being asked. All orders in the demo are simulated. To run the same flow directly, use this command from the repo root in a persistent Bash shell. It writes the injected key to a private temporary file for the CLI and removes it when the shell exits.
 
+Checkout selects one catalog product, then the runner handles the cart and order steps without asking the model to decide whether to continue. If approval reports a busy callback port, stop the earlier shopping run and retry. Don't stop an unrelated process or change the port; the public callback uses the fixed loopback port.
+
 ```bash
 (
   set +x

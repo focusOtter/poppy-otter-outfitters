@@ -9,7 +9,7 @@ import { createApp } from '../carts-api/src/app.ts';
 import { OUTFITTERS } from '../carts-api/src/outfitters.ts';
 import { MemoryPoppySessionStore } from '../carts-api/src/storage/memory.ts';
 import { callbackUrl, createIdentity, createSession, digest, discover, startSignIn } from './protocol.mjs';
-import { createShop, runShopping, shoppingAgent } from './shop.mjs';
+import { createShop, runCheckout, runShopping, shoppingAgent } from './shop.mjs';
 
 const store = 'https://store.example.com';
 const api = 'https://carts.example.com';
@@ -231,6 +231,56 @@ test('the shopping loop keeps earlier tool results across cart and checkout appr
     { method: 'POST', path: '/orders', status: 201 },
   ]);
   assert.equal(results[2].steps[0].toolResults[0].output.data.placedVia, ctx.identity.clientId);
+});
+
+test('checkout needs only one model selection and drives cart and order through separate approvals', async (t) => {
+  const ctx = await lab(t, { guestCartsEnabled: false });
+  const requests = [];
+  const shop = createShop(ctx.company, ctx.session, {
+    allowCheckout: true, fetcher: ctx.fetcher, onResponse: entry => requests.push(entry),
+  });
+  const model = new MockLanguageModelV3({
+    doGenerate: {
+      content: [{ type: 'tool-call', toolCallId: 'selection', toolName: 'selectProduct', input: '{"productId":"eddy-rolltop","quantity":1}' }],
+      finishReason: { unified: 'tool-calls' }, usage: { inputTokens: { total: 10 }, outputTokens: { total: 5 } }, warnings: [],
+    },
+  });
+  const approvals = [];
+  const order = await runCheckout(shop, {
+    prompt: 'Buy me a dry bag from Otter Outfitters.',
+    model,
+    approve: async scopes => {
+      approvals.push(scopes);
+      return { token: await ctx.issueToken(ctx.identity.clientId, scopes.join(' ')), scopes: new Set(scopes) };
+    },
+  });
+  assert.equal(model.doGenerateCalls.length, 1);
+  assert.deepEqual(model.doGenerateCalls[0].toolChoice, { type: 'tool', toolName: 'selectProduct' });
+  assert.deepEqual(approvals, [['cart:write'], ['cart:write', 'orders:write']]);
+  assert.deepEqual(requests.map(({ method, path, status }) => [method, path, status]), [
+    ['GET', '/products', 200], ['POST', '/cart/items', 401], ['POST', '/cart/items', 200], ['POST', '/orders', 201],
+  ]);
+  assert.equal(order.data.placedVia, ctx.identity.clientId);
+});
+
+test('checkout does not request approval or write when no catalog item matches', async (t) => {
+  const ctx = await lab(t);
+  const requests = [];
+  const shop = createShop(ctx.company, ctx.session, {
+    allowCheckout: true, fetcher: ctx.fetcher, onResponse: entry => requests.push(entry),
+  });
+  const model = new MockLanguageModelV3({
+    doGenerate: {
+      content: [{ type: 'tool-call', toolCallId: 'selection', toolName: 'selectProduct', input: '{"productId":null,"quantity":1}' }],
+      finishReason: { unified: 'tool-calls' }, usage: { inputTokens: { total: 10 }, outputTokens: { total: 5 } }, warnings: [],
+    },
+  });
+  await assert.rejects(runCheckout(shop, {
+    prompt: 'Buy me an item not in the catalog.',
+    model,
+    approve: () => assert.fail('no matching product should not request approval'),
+  }), /one matching catalog item/);
+  assert.deepEqual(requests, [{ method: 'GET', path: '/products', status: 200 }]);
 });
 
 for (const guestCartsEnabled of [false, true]) {
