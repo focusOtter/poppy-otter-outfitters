@@ -14,7 +14,7 @@ Browse the catalog as a guest, then sign in with Auth0 to shop as yourself. Afte
 
 ## Run the agent in Devin
 
-Follow the [Devin harness guide](docs/harness.md) and ask the agent to find a dry bag and add it to your cart. On the first cart write, the agent pauses for `cart:write` approval. If you ask it to place a simulated order, it pauses again for `orders:write`. The AI SDK tool loop uses Claude Haiku 4.5 through Vercel AI Gateway by default; the local protocol lab uses a mock model instead.
+Follow the [Devin harness guide](docs/harness.md) and ask the agent: **Buy me a dry bag from Otter Outfitters.** It pauses for cart approval and then for order approval before placing the simulated order. After checkout, you can disconnect the agent from **Agents**. The AI SDK tool loop uses Claude Haiku 4.5 through Vercel AI Gateway by default; the local protocol lab uses a mock model instead.
 
 ## See how Auth0 is set up
 
