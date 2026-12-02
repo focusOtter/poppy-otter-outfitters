@@ -56,3 +56,28 @@ test('interrupted approval releases its callback port', { timeout: 10000, skip: 
   const next = await bind(port);
   await close(next);
 });
+
+test('interrupting the disconnect wait exits without confirming', { timeout: 10000, skip: process.platform === 'win32' }, async (t) => {
+  const child = spawn(process.execPath, ['--input-type=module', '-e', `
+    import { waitForDisconnect } from ${JSON.stringify(new URL('./cli.mjs', import.meta.url).href)};
+    try {
+      await waitForDisconnect();
+      console.log('Disconnect confirmed');
+    } catch (error) {
+      console.error(error.message);
+      process.exitCode ||= 1;
+    }
+  `], { stdio: ['pipe', 'pipe', 'pipe'] });
+  t.after(() => child.kill());
+  const done = once(child, 'close');
+  let stdout = '';
+  let stderr = '';
+  child.stdout.setEncoding('utf8').on('data', text => { stdout += text; });
+  child.stderr.setEncoding('utf8').on('data', text => { stderr += text; });
+  const [line] = await once(child.stdout, 'data');
+  assert.match(line, /then press Enter/);
+  child.kill('SIGINT');
+  assert.deepEqual(await done, [130, null]);
+  assert.match(stderr, /Disconnect check stopped before confirmation/);
+  assert.doesNotMatch(stdout, /Disconnect confirmed/);
+});

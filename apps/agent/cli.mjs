@@ -88,15 +88,25 @@ function required(name) {
   return value;
 }
 
-async function waitForDisconnect() {
+export async function waitForDisconnect() {
   const input = createInterface({ input: process.stdin });
+  let interrupted = false;
+  const interrupt = () => {
+    interrupted = true;
+    process.exitCode = 128 + constants.signals.SIGINT;
+    input.close();
+  };
+  process.once('SIGINT', interrupt);
+  input.once('SIGINT', interrupt);
   try {
     console.log('Disconnect this agent in the storefront, then press Enter.');
     for await (const line of input) {
+      if (interrupted) break;
       if (line === '') return;
     }
     throw Error('Disconnect check stopped before confirmation.');
   } finally {
+    process.removeListener('SIGINT', interrupt);
     input.close();
   }
 }

@@ -45,7 +45,7 @@ For your own deployment, use its configured storefront hostname for `AGENT_STORE
 
 ## Try it
 
-Ask Devin: **Buy me a dry bag from Otter Outfitters.** The shopper skill pauses for each approval without being asked. All orders in the demo are simulated. To run the same flow directly, use this command from the repo root in a persistent Bash shell. It writes the injected key to a private temporary file for the CLI and removes it when the shell exits.
+Ask Devin: **Buy me a dry bag from Otter Outfitters.** The shopper skill pauses for each approval without being asked. All orders in the demo are simulated. To run the same flow directly, use this command from the repo root in a persistent Bash shell. It writes the injected key to a private temporary file for the CLI and removes it when the subshell exits, including on Ctrl-C.
 
 Checkout selects one catalog product, then the runner handles the cart and order steps without asking the model to decide whether to continue. If approval reports a busy callback port, stop the earlier shopping run and retry. Don't stop an unrelated process or change the port; the public callback uses the fixed loopback port.
 
@@ -59,6 +59,7 @@ Checkout selects one catalog product, then the runner handles the cart and order
   umask 077
   AGENT_KEY_FILE=$(mktemp)
   trap 'rm -f -- "$AGENT_KEY_FILE"' EXIT
+  trap 'exit 130' INT
   printf '%s\n' "$POPPY_AGENT_PRIVATE_JWK" > "$AGENT_KEY_FILE"
   unset POPPY_AGENT_PRIVATE_JWK
   export AGENT_KEY_FILE AGENT_PAIRWISE_SECRET AI_GATEWAY_API_KEY
@@ -84,6 +85,8 @@ The command above includes `--verify-disconnect` so a tester can verify that the
 3. Press Enter in the CLI. On the demo it sends a signed cart write with quantity zero for a product added during this run using the same session and logs `POST /cart/items: HTTP 400`. If your deployment allows guest carts and the agent only received checkout permission, the CLI instead retries checkout with the same idempotency key and expects `POST /orders: HTTP 400`. The CLI checks that the API error is `session_ended` without printing the response body, and exits with an error if that exact refusal did not occur.
 
 Disconnect ends the stored API session. It does not revoke the OAuth grant or access token, sign the customer out, or prevent the agent from starting a new session.
+
+If the shopper declines or skips Disconnect, press Ctrl-C in the waiting CLI instead of pressing Enter. Don't retry checkout: the order was already placed. Report the order as placed without claiming that access ended.
 
 When recording, keep shopper chat free of URLs, HTTP status codes, raw errors and secrets. The only exception is a labeled link for the current Auth0 approval. Keep setup commands, credential entry and browser address bars off camera. If approval fails, don't reuse or share the authorization URL. See [Auth0 setup](auth0-plain-cimd.md) for discovery and callback troubleshooting.
 
