@@ -72,9 +72,11 @@ Checkout selects one catalog product, then the runner handles the cart and order
 ```
 
 - **Browse:** `GET /products: HTTP 200` needs no customer sign-in.
-- **Cart:** Expect `POST /cart/items: HTTP 401` and then `Approval: waiting for browser`. In Devin's Computer tab, review the Auth0 consent request and approve or decline yourself. On the demo, Auth0 displays **“Write: cart your write”** for `cart:write`. After approval the normal retry returns `HTTP 200`.
-- **Order:** Stop again for the separate order approval. Auth0 displays **“Write: cart and orders your write”** when the request adds `orders:write` to `cart:write`. These labels are a quirk of Auth0's hosted consent text. `POST /orders: HTTP 201` confirms the simulated order. The receipt should say **Placed by agent**; [Activity](https://poppy-otter-outfitters.vercel.app/activity) shows **Personal agent** and **You** once the customer signs in.
+- **Cart:** Expect `POST /cart/items: HTTP 401` and then `Approval: waiting for browser`. In Devin's Computer tab, review the Auth0 consent request and approve or decline yourself. The demo shows **“Add and remove items in your cart”** for `cart:write`. After approval the normal retry returns `HTTP 200`.
+- **Order:** Stop again for the separate order approval. The demo adds **“Place orders with your saved address and payment method”** to the cart permission already shown. `POST /orders: HTTP 201` confirms the simulated order. The receipt should say **Placed by agent**; [Activity](https://poppy-otter-outfitters.vercel.app/activity) shows **Personal agent** and **You** once the customer signs in.
 - **End access:** The shopper skill says, "Order placed. To end my access, open Agents and choose Disconnect." It keeps the same session open and confirms access ended only after verifying the session is refused. For a browse-only or cart-only request, leave out both flags.
+
+The demo tenant uses Auth0's [scope descriptions for consent](https://auth0.com/docs/customize/login-pages/customize-consent-prompts) instead of labels generated from scope names. This is a tenant-wide display setting; it does not change the requested scopes or combine the two approvals.
 
 ## Verify disconnect
 
