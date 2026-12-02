@@ -5,8 +5,39 @@ Devin is the harness: it runs the [shopping CLI](../apps/agent/README.md), repor
 ## Prepare the session
 
 1. Open this repository in Devin and have it follow [the shopper skill](../.agents/skills/otter-outfitters-shopper/SKILL.md). Use Node.js 22 or later and run `npm --prefix apps/agent ci` from the repo root.
-2. Make `POPPY_AGENT_PRIVATE_JWK`, `AGENT_PAIRWISE_SECRET` and `AI_GATEWAY_API_KEY` available through the harness's secure secret environment. The first must be the ES256 private JWK matching the agent's [published JWKS](https://poppy-otter-outfitters-agent.vercel.app/jwks.json); the second is a stable secret used to derive store-specific session identifiers. Don't paste values in chat, save them in Git, or expose them in a recording.
+2. Make the three [secrets below](#secrets-you-need) available to this Devin session before starting the CLI.
 3. Keep the browser on the same machine as the CLI. The agent opens Auth0 in that browser; the public HTTPS callback forwards the approval response to the CLI's loopback listener on port 4173.
+
+## Secrets you need
+
+Save these under the exact names below using Devin's secure secret input, and make them available to the session as environment variables. Don't print them, paste them in chat, commit them, or show them in a recording.
+
+- **`POPPY_AGENT_PRIVATE_JWK`** is the full JSON private JWK for the agent's ES256 signing key. To use the live demo, you need authorized access to the existing key matching its [public JWKS](https://poppy-otter-outfitters-agent.vercel.app/jwks.json); generating a new key won't work with that identity. For your own setup, generate a P-256 key as shown below. Follow the [agent publishing instructions](../apps/agent/README.md#connect-to-a-poppy-enabled-store) to serve its public JWKS and metadata at your HTTPS origin, then [import and allowlist that agent](auth0-plain-cimd.md#2-publish-preview-and-import-the-agent). Publish only the public JWKS, metadata, and callback; save the private JWK in Devin.
+- **`AGENT_PAIRWISE_SECRET`** is a stable, random secret for this runner. The CLI uses it with the Auth0 issuer to derive a pairwise user identifier for signed Poppy Sessions. The Carts API verifies the signed proof; it does not read or share this secret. Generate your own with `openssl rand -base64 32` redirected to a private file (see below), save it in Devin, and reuse it for the same runner. Changing it changes the derived identifier.
+- **`AI_GATEWAY_API_KEY`** authenticates the CLI's model calls, not its Auth0 requests. In your Vercel team, open **AI Gateway → API Keys → Create key** and save the value directly in Devin when Vercel shows it. See [Vercel's API key instructions](https://vercel.com/docs/ai-gateway/authentication-and-byok/api-keys). Use a key from a team you're authorized to bill.
+
+For your own agent, write the first two values into a private directory outside the checkout without printing them:
+
+```bash
+(
+  set +x
+  set -eu
+  umask 077
+  secret_dir=$(mktemp -d "$HOME/outfitters-secrets.XXXXXXXX")
+  node --input-type=module -e '
+    import { generateKeyPairSync } from "node:crypto";
+    import { writeFileSync } from "node:fs";
+    const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+    writeFileSync(process.argv[1], JSON.stringify(privateKey.export({ format: "jwk" })), {
+      mode: 0o600, flag: "wx"
+    });
+  ' "$secret_dir/agent.jwk"
+  openssl rand -base64 32 > "$secret_dir/pairwise-secret"
+  printf 'Private files are in %s\n' "$secret_dir"
+)
+```
+
+Use `agent.jwk` as the `AGENT_KEY_FILE` when publishing your agent with `cli.mjs serve`. Save the contents of `agent.jwk` and `pairwise-secret` to the corresponding secure Devin secrets, omitting the trailing newline from the pairwise secret. Keep any local copies private. In the shopping command below, replace the four demo URLs with the origins and Auth0 issuer for your deployment.
 
 ## Try it
 
