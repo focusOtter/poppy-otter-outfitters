@@ -47,6 +47,8 @@ For your own deployment, use its configured storefront hostname for `AGENT_STORE
 
 Ask Devin: **Buy me a dry bag from Otter Outfitters.** The shopper skill pauses for each approval without being asked. All orders in the demo are simulated. To run the same flow directly, use this command from the repo root in a persistent Bash shell. It writes the injected key to a private temporary file for the CLI and removes it when the shell exits.
 
+Checkout selects one catalog product, then the runner handles the cart and order steps without asking the model to decide whether to continue. If approval reports a busy callback port, stop the earlier shopping run and retry. Don't stop an unrelated process or change the port; the public callback uses the fixed loopback port.
+
 ```bash
 (
   set +x
@@ -71,7 +73,7 @@ Ask Devin: **Buy me a dry bag from Otter Outfitters.** The shopper skill pauses 
 - **Browse:** `GET /products: HTTP 200` needs no customer sign-in.
 - **Cart:** Expect `POST /cart/items: HTTP 401` and then `Approval: waiting for browser`. In Devin's Computer tab, review the Auth0 consent request and approve or decline yourself. On the demo, Auth0 displays **“Write: cart your write”** for `cart:write`. After approval the normal retry returns `HTTP 200`.
 - **Order:** Stop again for the separate order approval. Auth0 displays **“Write: cart and orders your write”** when the request adds `orders:write` to `cart:write`. These labels are a quirk of Auth0's hosted consent text. `POST /orders: HTTP 201` confirms the simulated order. The receipt should say **Placed by agent**; [Activity](https://poppy-otter-outfitters.vercel.app/activity) shows **Personal agent** and **You** once the customer signs in.
-- **End access:** The shopper skill points the customer to [Agents](https://poppy-otter-outfitters.vercel.app/agents) and keeps the same session open while they choose **Disconnect**. It confirms access ended only after verifying the session is refused. For a browse-only or cart-only request, leave out both flags.
+- **End access:** The shopper skill says, "Order placed. To end my access, open Agents and choose Disconnect." It keeps the same session open and confirms access ended only after verifying the session is refused. For a browse-only or cart-only request, leave out both flags.
 
 ## Verify disconnect
 
@@ -83,6 +85,6 @@ The command above includes `--verify-disconnect` so a tester can verify that the
 
 Disconnect ends the stored API session. It does not revoke the OAuth grant or access token, sign the customer out, or prevent the agent from starting a new session.
 
-When recording, show the shopper conversation and approval prompts, not raw CLI statuses, setup commands, credential entry or browser address bars. If approval fails, don't reuse or share the authorization URL. See [Auth0 setup](auth0-plain-cimd.md) for discovery and callback troubleshooting.
+When recording, keep shopper chat free of URLs, HTTP status codes, raw errors and secrets. The only exception is a labeled link for the current Auth0 approval. Keep setup commands, credential entry and browser address bars off camera. If approval fails, don't reuse or share the authorization URL. See [Auth0 setup](auth0-plain-cimd.md) for discovery and callback troubleshooting.
 
 The CLI is not Devin-specific. Any harness that can run Node, securely provide the secrets, and let the human use a desktop browser on the runner's machine can use the same flow.
