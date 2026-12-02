@@ -1,3 +1,4 @@
+import { activityStatusTone } from "@/lib/activity-status";
 import type { ActivityEntry } from "@/lib/carts-api";
 import { BrowserTime } from "../ui/BrowserTime";
 import { Status } from "../ui/Status";
@@ -29,7 +30,7 @@ export function ActivityTable({ entries }: { entries: ActivityEntry[] }) {
                 </code>
               </td>
               <td>
-                <Status tone={e.status < 400 ? "live" : "refused"}>
+                <Status tone={activityStatusTone(e.status, e.outcome)}>
                   {e.status} {e.outcome}
                 </Status>
               </td>

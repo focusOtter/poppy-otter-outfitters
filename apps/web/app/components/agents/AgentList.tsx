@@ -1,7 +1,7 @@
 import { disconnectAgent } from "@/app/actions";
 import type { AgentConnection } from "@/lib/carts-api";
-import { formatWhen } from "@/lib/format";
 import { ActionForm } from "../ActionForm";
+import { BrowserTime } from "../ui/BrowserTime";
 import { Status } from "../ui/Status";
 import { AgentEmptyState } from "./AgentEmptyState";
 
@@ -15,14 +15,14 @@ export function AgentList({ agents, origin }: { agents: AgentConnection[]; origi
           <div className="agent-id">
             <code>{a.agent}</code>
             <span className="muted">
-              Last active {formatWhen(a.lastSeen)} · {a.requests} requests · {a.orders} orders
+              Last active <BrowserTime iso={a.lastSeen} /> · {a.requests} requests · {a.orders} orders
             </span>
           </div>
           {a.endedAt ? (
-            <Status tone="ended">Disconnected</Status>
+            <Status tone="neutral">Disconnected</Status>
           ) : (
             <div className="agent-actions">
-              <Status tone="live">Connected</Status>
+              <Status tone="success">Connected</Status>
               <ActionForm
                 action={disconnectAgent}
                 label="Disconnect"

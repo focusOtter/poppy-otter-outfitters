@@ -251,9 +251,7 @@ h3 { font-size: 1.12rem; letter-spacing: -0.016em; }
 .agent-actions { display: flex; gap: 12px; align-items: center; }
 .agent-actions .action-form { margin: 0; }
 .status { display: inline-block; font-size: 0.75rem; font-weight: 500; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
-.status-live { background: #fddccd; color: #a53400; }
-.status-ended, .status-neutral { background: rgb(0 0 0 / 0.05); color: var(--muted); }
-.status-refused { background: var(--ink); color: var(--bg); }
+.status-neutral { background: rgb(0 0 0 / 0.05); color: var(--muted); }
 .status-success { background: var(--success-bg); color: var(--success-ink); }
 .status-error { background: var(--error-bg); color: var(--error-ink); }
 
@@ -414,7 +412,6 @@ h3 { font-size: 1.12rem; letter-spacing: -0.016em; }
 .tok-number, .tok-literal { color: #d24604; }
 .debug a, .debug .eyebrow, .debug .btn-link, .debug .tok-number, .debug .tok-literal { color: #d24604; }
 .agents-page .lede a, .agents-page .lede a:hover, a.accent-orange-link, a.accent-orange-link:hover { color: #d24604; }
-.agents-page .status-live, .agent-list .status-live, .activity-table .status-live { background: #fddccd; color: #a53400; }
 .debug .copy-btn:focus-visible { outline-color: #d24604; }
 .debug .copy-btn[data-copied] { color: #d24604; box-shadow: 0 0 0 1px #d24604; }
   .debug .code-block, .debug .panel .code-block { background: rgb(255 255 255 / 0.6); }

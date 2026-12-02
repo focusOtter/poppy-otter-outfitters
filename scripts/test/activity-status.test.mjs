@@ -21,3 +21,9 @@ test('Activity marks client and server failures as errors', () => {
     assert.equal(activityStatusTone(status, `http_${status}`), 'error', `HTTP ${status}`);
   }
 });
+
+test('Only a 401 sign-in challenge is neutral, not a refused permission or mislabeled failure', () => {
+  assert.equal(activityStatusTone(403, 'sign_in_required'), 'error');
+  assert.equal(activityStatusTone(500, 'sign_in_required'), 'error');
+  assert.equal(activityStatusTone(401, 'policy_denied'), 'error');
+});
