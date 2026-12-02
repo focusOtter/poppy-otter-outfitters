@@ -2,13 +2,23 @@
 
 Otter Outfitters is a demo river and camp gear shop for [Poppy, the Personal Agent Protocol](https://personalagentprotocol.org/). A personal shopping agent finds gear, asks the customer for permission to fill the cart and place a simulated order, and leaves an audit trail separate from the customer's own actions.
 
-**[Open the live storefront](https://poppy-otter-outfitters.vercel.app/)** · [Auth0 setup runbook](docs/auth0-plain-cimd.md) · [Run the shopping agent](apps/agent/README.md) · [Code tour](docs/tour.md)
+**[Open the live storefront](https://poppy-otter-outfitters.vercel.app/)** · [Run the agent in Devin](docs/harness.md) · [Auth0 dashboard setup](docs/dashboard-setup.md) · [Code tour](docs/tour.md)
 
-## What you can try
+## Why Poppy?
 
-- **Shop as a customer.** Browse without signing in, then sign in with Auth0 to use the cart and check out. Use synthetic demo information only. The sample catalog, shipping address, and test-card checkout are simulated: no payment is charged and nothing ships.
-- **Run the Phase 2 API-only agent.** The agent browses the live catalog before sign-in. It pauses at the first cart write until the customer approves `cart:write`, then asks for `orders:write` before simulated checkout. An AI SDK tool loop uses Claude Haiku 4.5 through Vercel AI Gateway by default; the model chooses shopping actions. The local test suite uses a mock model instead.
-- **Compare the two activity lanes.** After signing in to the storefront, open [Activity](https://poppy-otter-outfitters.vercel.app/activity). **Personal agent** shows the agent's requests; **You** shows the customer's own actions. A delegated receipt says **Placed by agent**.
+When an agent shops with your password, browser cookie, or a broad API key, the store may see its actions as yours. It's hard to give it just enough access and take that access back. Outfitters shows a different approach: verify the agent's signed requests, ask for the scope it needs when it needs it, attribute actions to the right actor, and let the customer disconnect the store session. Open **Why Poppy** from the storefront to see those ideas through one shopping trip.
+
+## Start with the web app
+
+Browse the catalog as a guest, then sign in with Auth0 to shop as yourself. After an agent run, open [Activity](https://poppy-otter-outfitters.vercel.app/activity): **Personal agent** shows the agent's requests and **You** shows your own. A delegated receipt says **Placed by agent**. Use synthetic demo information only: checkout is simulated, no payment is charged and nothing ships.
+
+## Run the agent in Devin
+
+Follow the [Devin harness guide](docs/harness.md) and ask the agent to find a dry bag and add it to your cart. On the first cart write, the agent pauses for `cart:write` approval. If you ask it to place a simulated order, it pauses again for `orders:write`. The AI SDK tool loop uses Claude Haiku 4.5 through Vercel AI Gateway by default; the local protocol lab uses a mock model instead.
+
+## See how Auth0 is set up
+
+The [dashboard walkthrough](docs/dashboard-setup.md) explains each setting that supports this flow and calls out the two unavailable features. The [plain CIMD runbook](docs/auth0-plain-cimd.md) gives the corresponding CLI commands and readbacks.
 
 ## Architecture
 
@@ -23,12 +33,12 @@ Otter Outfitters is a demo river and camp gear shop for [Poppy, the Personal Age
 | [Shopping agent](apps/agent) | A local API-only runner. Its AI SDK tool loop calls a model through Vercel AI Gateway and issues signed requests to the Carts API. |
 | Public HTTPS callback | The agent's Vercel project publishes CIMD, public JWKS, and `/callback`. After Auth0 consent, the browser follows that HTTPS callback, which forwards the response to the local runner. The runner validates state and issuer and exchanges the code using PKCE and its private key. |
 
-## Auth0 features pending on the demo tenant
+## Coming soon on the demo tenant
 
 | Feature | Effect on this demo |
 |---|---|
-| **Anonymous Sessions** | Guest browsing still works. With `GUEST_CARTS_ENABLED=0`, guests and agents cannot write a cart before sign-in. |
-| **Agents as Principals** | The agent uses plain CIMD and the API verifies the Poppy Session and the matching customer token. Agent attribution does not depend on an Auth0 agent principal or an `act` claim. |
+| **Guest carts** | The storefront's **Allow Anonymous Sessions** toggle is off. With `GUEST_CARTS_ENABLED=0`, guests can browse, but guests and agents must sign in before writing a cart. |
+| **Agents as Principals** | **Include agent subject claims** is off. The agent uses plain CIMD, and the API verifies the Poppy Session and matching customer token for attribution without an `act` claim. |
 
 Phase 1 configures browser join on the storefront for the hosted Poppy Playground. The hosted flow could not be completed from the demo VM because Playground's own human check failed. The verified Phase 2 flow uses direct API delegation and does **not** use browser join.
 

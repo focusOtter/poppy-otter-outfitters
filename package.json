@@ -9,7 +9,7 @@
   "scripts": {
     "setup": "node scripts/setup.mjs",
     "tenant": "node scripts/tenant-setup.mjs",
-    "install:all": "npm --prefix apps/carts-api install && npm --prefix apps/web install && npm --prefix apps/web-express install",
+    "install:all": "npm --prefix apps/carts-api install && npm --prefix apps/web install && npm --prefix apps/web-express install && npm --prefix apps/agent ci",
     "dev": "node scripts/dev.mjs",
     "dev:express": "node scripts/dev.mjs --express",
     "dev:agent": "node scripts/dev.mjs --agent",

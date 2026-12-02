@@ -195,8 +195,7 @@ export async function run({ argv, env, root, stdout = process.stdout, stderr = p
     else add('config.session-endpoint', 'fail', 'Poppy config web.browser_session_endpoint does not contain AUTH0_CLIENT_ID', `Rerun auth0 poppy setup with this app (or npm run setup -- --force), or fix web.browser_session_endpoint in ${configFile}.`);
   }
 
-  // The domain agents see: POPPY_DOMAIN, else the file's, else APP_BASE_URL's host, as in apps/web/lib/auth0.ts
-  const configDomain = config ? storeDomain(config, e) : e.POPPY_DOMAIN;
+  const configDomain = storeDomain(config, e);
   const scopes = config?.auth?.scopes ? Object.keys(config.auth.scopes) : STORE_SCOPES;
 
   // 4-6. The tenant

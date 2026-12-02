@@ -1,4 +1,6 @@
 import Image from "next/image";
+import Link from "next/link";
+
 export function Hero({ shoppingNote }: { shoppingNote?: string }) {
   return (
     <section className="hero">
@@ -11,6 +13,7 @@ export function Hero({ shoppingNote }: { shoppingNote?: string }) {
           <a href="#catalog-heading" className="btn btn-primary">
             Explore the gear
           </a>
+          <Link href="/why-poppy" className="btn btn-ghost">Why Poppy?</Link>
         </div>
         {shoppingNote && (
           <p className="hero-note">{shoppingNote}</p>
