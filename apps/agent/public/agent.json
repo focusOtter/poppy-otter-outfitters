@@ -1,0 +1,11 @@
+{
+  "client_id": "https://poppy-otter-outfitters-agent.vercel.app/agent.json",
+  "client_name": "Otter Outfitters Shopping Agent",
+  "application_type": "web",
+  "jwks_uri": "https://poppy-otter-outfitters-agent.vercel.app/jwks.json",
+  "redirect_uris": ["https://poppy-otter-outfitters-agent.vercel.app/callback"],
+  "token_endpoint_auth_method": "private_key_jwt",
+  "token_endpoint_auth_signing_alg": "ES256",
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"]
+}
