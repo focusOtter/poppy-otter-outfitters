@@ -207,8 +207,6 @@ test('Claude Desktop stdio tools shop through the local API, handle consent, and
   assert.ok(products.data.products.some(({ id }) => id === item.productId));
   assert.equal((await call('beginApproval')).isError, true);
   assert.equal((await call('setCartItem', { ...item, quantity: 0.5 })).isError, true);
-  assert.deepEqual(await data('setCartItem', item), { signInRequired: true, scope: 'cart:write' });
-
   async function consent(scopes, grant) {
     const approval = await data('beginApproval');
     assert.equal(approval.approvalStatus, 'pending');
@@ -223,6 +221,9 @@ test('Claude Desktop stdio tools shop through the local API, handle consent, and
     assert.equal(browserOpens.at(-1), approval.approvalUrl);
   }
 
+  assert.deepEqual(await data('listOrders'), { signInRequired: true, scope: 'orders:read' });
+  await consent(['orders:read'], false);
+  assert.deepEqual(await data('setCartItem', item), { signInRequired: true, scope: 'cart:write' });
   await consent(['cart:write'], false);
   assert.equal(ctx.exchanges, 0);
   assert.deepEqual(await data('setCartItem', item), { signInRequired: true, scope: 'cart:write' });

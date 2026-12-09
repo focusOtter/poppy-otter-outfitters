@@ -157,6 +157,9 @@ export function createShop(company, session, { allowCheckout = false, fetcher = 
     get scopesToRequest() {
       return requestedScope ? [...new Set([...(authorization?.scopes ?? []), requestedScope])] : [];
     },
+    clearRequestedScope() {
+      requestedScope = undefined;
+    },
     authorize(grant) {
       if (requestedScope && !grant.scopes.has(requestedScope)) throw Error('The user did not grant the requested shopping permission.');
       authorization = grant;
