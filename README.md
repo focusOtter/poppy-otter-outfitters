@@ -2,7 +2,7 @@
 
 Otter Outfitters is a demo river and camp gear shop for [Poppy, the Personal Agent Protocol](https://personalagentprotocol.org/). A personal shopping agent finds gear, asks the customer for permission to fill the cart and place a simulated order, and leaves an audit trail separate from the customer's own actions.
 
-**[Open the live storefront](https://poppy-otter-outfitters.vercel.app/)** · [Run the agent in Devin](docs/harness.md) · [Auth0 dashboard setup](docs/dashboard-setup.md) · [Code tour](docs/tour.md)
+**[Open the live storefront](https://poppy-otter-outfitters.vercel.app/)** · [Run the agent in Devin](docs/harness.md) · [Run the agent in Claude Desktop](docs/claude-desktop.md) · [Auth0 dashboard setup](docs/dashboard-setup.md) · [Code tour](docs/tour.md)
 
 ## Why Poppy?
 

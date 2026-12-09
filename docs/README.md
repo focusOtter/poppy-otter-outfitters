@@ -7,6 +7,7 @@
 | [tenant-setup.md](tenant-setup.md) | You need to configure Auth0: script, CLI or dashboard |
 | [auth0-plain-cimd.md](auth0-plain-cimd.md) | You want to reproduce the live Otter Outfitters tenant setup without Anonymous Sessions or Agents as Principals |
 | [testing.md](testing.md) | You want to see an agent use the store: scripted, as a person, or with the Poppy Playground |
+| [claude-desktop.md](claude-desktop.md) | You want Claude Desktop on your laptop to shop through the local MCP server |
 | [adopting.md](adopting.md) | You're adding Poppy to your own app and want the list of files to copy |
 | [architecture.md](architecture.md) | You need the code map: pages, components, authentication, API routes, storage and tests |
 | [deploy.md](deploy.md) | You're putting it on Vercel or a server |

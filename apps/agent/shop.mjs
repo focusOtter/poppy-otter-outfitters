@@ -71,7 +71,7 @@ export function createShop(company, session, { allowCheckout = false, fetcher = 
   }
 
   let authorization;
-  let requestedScope;
+  const requestedScopes = new Set();
   let orderAttempted = false;
   let checkedOut = false;
   let cartProduct;
@@ -83,8 +83,8 @@ export function createShop(company, session, { allowCheckout = false, fetcher = 
     if (!operation) throw Error('This shopping operation was not enabled.');
     const { method, scope } = operation;
     const { url, body } = requestFor(operation, input, company.api);
-    if (scope && (name === 'placeOrder' && !authorization || authorization && !authorization.scopes.has(scope))) {
-      requestedScope ??= scope;
+    if (scope && (name === 'placeOrder' && !authorization || authorization && (!authorization.token || !authorization.scopes.has(scope)))) {
+      requestedScopes.add(scope);
       return { signInRequired: true, scope };
     }
     if (name === 'placeOrder') {
@@ -116,14 +116,26 @@ export function createShop(company, session, { allowCheckout = false, fetcher = 
       headers['Poppy-Session'] = await session.sign(method, url, token);
     }
     const challenge = response.headers.get('www-authenticate');
+    if (token && response.status === 401 && /\berror="invalid_token"/i.test(challenge ?? '')) {
+      await response.body?.cancel();
+      authorization = { scopes: authorization.scopes };
+      dpopNonce = undefined;
+      if (name === 'placeOrder' && !replayCheckout) orderAttempted = false;
+      requestedScopes.add(scope);
+      return { signInRequired: true, scope };
+    }
     if (!token && scope && response.status === 401 && challenge?.includes('scope="' + scope + '"')) {
       await response.body?.cancel();
-      requestedScope ??= scope;
+      requestedScopes.add(scope);
       return { signInRequired: true, scope };
     }
     const data = await response.json();
     if (name === 'setCartItem' && response.ok && body.quantity > 0) cartProduct = body.productId;
-    if (name === 'placeOrder' && response.status === 201) checkedOut = true;
+    if (name === 'placeOrder') {
+      if (response.status === 201) checkedOut = true;
+      // The Carts API restores the cart and abandons this key when the order cap is exceeded.
+      if (!replayCheckout && response.status === 403 && data?.error === 'policy_denied') orderAttempted = false;
+    }
     return { status: response.status, data };
   }
 
@@ -143,12 +155,19 @@ export function createShop(company, session, { allowCheckout = false, fetcher = 
       }
     },
     get scopesToRequest() {
-      return requestedScope ? [...new Set([...(authorization?.scopes ?? []), requestedScope])] : [];
+      return requestedScopes.size ? [...new Set([...(authorization?.scopes ?? []), ...requestedScopes])] : [];
     },
-    authorize(grant) {
-      if (requestedScope && !grant.scopes.has(requestedScope)) throw Error('The user did not grant the requested shopping permission.');
+    clearRequestedScopes() {
+      requestedScopes.clear();
+    },
+    authorize(grant, { allowPartial = false } = {}) {
+      if (!allowPartial) {
+        for (const scope of requestedScopes) {
+          if (!grant.scopes.has(scope)) throw Error('The user did not grant the requested shopping permission.');
+        }
+      }
       authorization = grant;
-      requestedScope = undefined;
+      requestedScopes.clear();
       dpopNonce = undefined;
     },
   };
