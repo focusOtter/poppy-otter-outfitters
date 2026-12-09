@@ -155,7 +155,7 @@ test('renewing an expired cart token also requests permissions already pending a
 });
 
 test('Claude Desktop stdio tools shop through the local API, handle consent, and verify disconnect', { timeout: 15000 }, async (t) => {
-  const ctx = await lab(t, { guestCartsEnabled: false });
+  const ctx = await lab(t, { guestCartsEnabled: false, policy: loadPolicy({ AGENT_MAX_ORDER_CENTS: '5000' }) });
   const browserOpens = [];
   const bridge = createServer(async (req, res) => {
     try {
@@ -247,6 +247,12 @@ test('Claude Desktop stdio tools shop through the local API, handle consent, and
   assert.equal((await data('getCart')).data.items[0].quantity, 1);
   assert.deepEqual(await data('placeOrder'), { signInRequired: true, scope: 'orders:write' });
   await consent(['cart:write', 'orders:write'], true);
+  assert.equal((await data('setCartItem', { ...item, quantity: 2 })).status, 200);
+  const denied = await call('placeOrder');
+  assert.equal(denied.isError, true);
+  assert.equal(denied.structuredContent.status, 403);
+  assert.equal(denied.structuredContent.data.error, 'policy_denied');
+  assert.equal((await data('setCartItem', item)).status, 200);
   const order = await data('placeOrder');
   assert.equal(order.status, 201);
   assert.equal(order.data.placedVia, ctx.identity.clientId);
