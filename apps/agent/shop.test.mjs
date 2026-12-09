@@ -139,6 +139,21 @@ test('an expired Carts API token triggers consent and the same cart session can 
   assert.equal(updated.items[0].quantity, 2);
 });
 
+test('renewing an expired cart token also requests permissions already pending approval', async (t) => {
+  const ctx = await lab(t, { guestCartsEnabled: false });
+  const shop = createShop(ctx.company, ctx.session, { fetcher: ctx.fetcher });
+  assert.deepEqual(await shop.call('getCart'), { signInRequired: true, scope: 'cart:write' });
+  await ctx.consent(shop, { expires: '1h ago' });
+
+  assert.deepEqual(await shop.call('listOrders'), { signInRequired: true, scope: 'orders:read' });
+  assert.deepEqual(await shop.call('getCart'), { signInRequired: true, scope: 'cart:write' });
+  assert.deepEqual(shop.scopesToRequest, ['cart:write', 'orders:read']);
+  await ctx.consent(shop);
+  assert.equal((await shop.call('listOrders')).status, 200);
+  assert.equal((await shop.call('getCart')).status, 200);
+  assert.equal(ctx.exchanges, 2);
+});
+
 test('Claude Desktop stdio tools shop through the local API, handle consent, and verify disconnect', { timeout: 15000 }, async (t) => {
   const ctx = await lab(t, { guestCartsEnabled: false });
   const browserOpens = [];

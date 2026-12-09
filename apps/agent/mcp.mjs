@@ -150,7 +150,7 @@ export async function startMcp({ env = process.env, fetcher = fetch, openBrowser
         shop.authorize(grant);
         approvalStatus = 'approved';
       }).catch(() => {
-        shop.clearRequestedScope();
+        shop.clearRequestedScopes();
         approvalStatus = 'not_approved';
       }).finally(() => {
         approval = undefined;

@@ -71,7 +71,7 @@ export function createShop(company, session, { allowCheckout = false, fetcher = 
   }
 
   let authorization;
-  let requestedScope;
+  const requestedScopes = new Set();
   let orderAttempted = false;
   let checkedOut = false;
   let cartProduct;
@@ -84,7 +84,7 @@ export function createShop(company, session, { allowCheckout = false, fetcher = 
     const { method, scope } = operation;
     const { url, body } = requestFor(operation, input, company.api);
     if (scope && (name === 'placeOrder' && !authorization || authorization && (!authorization.token || !authorization.scopes.has(scope)))) {
-      requestedScope ??= scope;
+      requestedScopes.add(scope);
       return { signInRequired: true, scope };
     }
     if (name === 'placeOrder') {
@@ -121,12 +121,12 @@ export function createShop(company, session, { allowCheckout = false, fetcher = 
       authorization = { scopes: authorization.scopes };
       dpopNonce = undefined;
       if (name === 'placeOrder' && !replayCheckout) orderAttempted = false;
-      requestedScope = scope;
+      requestedScopes.add(scope);
       return { signInRequired: true, scope };
     }
     if (!token && scope && response.status === 401 && challenge?.includes('scope="' + scope + '"')) {
       await response.body?.cancel();
-      requestedScope ??= scope;
+      requestedScopes.add(scope);
       return { signInRequired: true, scope };
     }
     const data = await response.json();
@@ -155,15 +155,17 @@ export function createShop(company, session, { allowCheckout = false, fetcher = 
       }
     },
     get scopesToRequest() {
-      return requestedScope ? [...new Set([...(authorization?.scopes ?? []), requestedScope])] : [];
+      return requestedScopes.size ? [...new Set([...(authorization?.scopes ?? []), ...requestedScopes])] : [];
     },
-    clearRequestedScope() {
-      requestedScope = undefined;
+    clearRequestedScopes() {
+      requestedScopes.clear();
     },
     authorize(grant) {
-      if (requestedScope && !grant.scopes.has(requestedScope)) throw Error('The user did not grant the requested shopping permission.');
+      for (const scope of requestedScopes) {
+        if (!grant.scopes.has(scope)) throw Error('The user did not grant the requested shopping permission.');
+      }
       authorization = grant;
-      requestedScope = undefined;
+      requestedScopes.clear();
       dpopNonce = undefined;
     },
   };
