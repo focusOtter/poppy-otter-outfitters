@@ -1,11 +1,11 @@
-import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { constants } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { gateway } from 'ai';
-import { callbackUrl, createIdentity, createSession, discover, startSignIn } from './protocol.mjs';
+import { listenForApproval, openApprovalBrowser } from './approval.mjs';
+import { createIdentity, createSession, discover, startSignIn } from './protocol.mjs';
 import { createShop, defaultModel, runCheckout, runShopping } from './shop.mjs';
 
 async function listen(server, port, host) {
@@ -35,49 +35,19 @@ async function publish(identity) {
   console.log('Agent metadata and public JWKS are ready behind the configured HTTPS origin.');
 }
 
-export async function approve(transaction, { local = new URL(callbackUrl), openBrowser = spawn } = {}) {
-  const { promise, resolve, reject } = Promise.withResolvers();
-  const server = createServer(async (req, res) => {
-    const url = new URL(local.origin + req.url);
-    if (req.method !== 'GET' || url.pathname !== local.pathname) return res.writeHead(404).end();
-    try {
-      const grant = await transaction.complete(url);
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
-      res.end('<!doctype html><title>Agent approved</title><script>history.replaceState(null,"",location.pathname)</script><p>Agent approved. Return to the terminal.</p>');
-      resolve(grant);
-    } catch (error) {
-      res.writeHead(400).end('Approval was declined or could not be verified.');
-      reject(error);
-    }
-  });
-  try {
-    await listen(server, Number(local.port), local.hostname);
-  } catch (error) {
-    if (error.code !== 'EADDRINUSE') throw error;
-    throw Error(`Approval callback port ${local.port} is busy. Stop the previous shopping run and try again.`);
-  }
-  const timer = setTimeout(() => reject(Error('Agent approval timed out.')), 300000);
+export async function approve(transaction, { local, openBrowser } = {}) {
+  const approval = await listenForApproval(transaction, { local });
   const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
   const onSignal = (signal) => {
     process.exitCode = 128 + constants.signals[signal];
-    reject(Error('Agent approval interrupted.'));
+    approval.cancel(Error('Agent approval interrupted.'));
   };
   for (const signal of signals) process.once(signal, onSignal);
   try {
-    const open = ({ linux: 'xdg-open', darwin: 'open' })[process.platform];
-    if (!open) throw Error('This demo needs a desktop browser on Linux or macOS.');
-    const browser = openBrowser(open, [transaction.url.href], { stdio: 'ignore' });
-    browser.unref();
-    browser.once('error', () => reject(Error('Could not open the approval browser.')));
-    browser.once('exit', (code) => { if (code) reject(Error('Could not open the approval browser.')); });
+    openApprovalBrowser(transaction.url, openBrowser).catch(approval.cancel);
     console.log('Approval: waiting for browser');
-    return await promise;
+    return await approval.result;
   } finally {
-    clearTimeout(timer);
-    await new Promise(resolve => {
-      server.close(resolve);
-      server.closeAllConnections();
-    });
     for (const signal of signals) process.removeListener(signal, onSignal);
   }
 }
