@@ -93,13 +93,13 @@ async function lab(t, { guestCartsEnabled = true, audience = api, policy } = {})
   const company = await discover({ store, api, issuer, audience, fetcher });
   const session = await createSession(identity, issuer, 'fixture-not-a-production-secret-0000');
 
-  function callbackFor(approvalUrl, response = { code: 'lab-grant' }) {
+  function callbackFor(approvalUrl, response = { code: 'lab-grant' }, grantedScopes) {
     const { searchParams } = new URL(approvalUrl);
     assert.equal(searchParams.get('audience'), audience);
     assert.equal(searchParams.get('code_challenge_method'), 'S256');
     assert.equal(searchParams.get('redirect_uri'), 'https://agent.example.com/callback');
     challenge = searchParams.get('code_challenge');
-    scopes = searchParams.get('scope');
+    scopes = grantedScopes?.join(' ') ?? searchParams.get('scope');
     const cb = new URL(callbackUrl);
     cb.search = new URLSearchParams({ state: searchParams.get('state'), iss: issuer, ...response });
     return cb;
@@ -222,17 +222,19 @@ test('Claude Desktop stdio tools shop through the local API, handle consent, and
   assert.ok(products.data.products.some(({ id }) => id === item.productId));
   assert.equal((await call('beginApproval')).isError, true);
   assert.equal((await call('setCartItem', { ...item, quantity: 0.5 })).isError, true);
-  async function consent(scopes, grant) {
+  async function consent(scopes, grant, grantedScopes) {
     const approval = await data('beginApproval');
     assert.equal(approval.approvalStatus, 'pending');
     assert.deepEqual(approval.scopes, scopes);
     assert.deepEqual(await data('getApprovalStatus'), { approvalStatus: 'pending' });
     assert.equal(new URL(approval.approvalUrl).searchParams.get('scope'), scopes.join(' '));
-    const callback = ctx.callbackFor(approval.approvalUrl, grant ? undefined : { error: 'access_denied' });
+    const callback = ctx.callbackFor(approval.approvalUrl, grant ? undefined : { error: 'access_denied' }, grantedScopes);
     const response = await fetch(callback);
     assert.equal(response.status, grant ? 200 : 400);
     assert.match(await response.text(), grant ? /Return to Claude Desktop/ : /declined/);
-    assert.deepEqual(await data('getApprovalStatus'), { approvalStatus: grant ? 'approved' : 'not_approved' });
+    assert.deepEqual(await data('getApprovalStatus'), grantedScopes
+      ? { approvalStatus: 'partially_approved', grantedScopes }
+      : { approvalStatus: grant ? 'approved' : 'not_approved' });
     assert.equal(browserOpens.at(-1), approval.approvalUrl);
   }
 
@@ -245,8 +247,10 @@ test('Claude Desktop stdio tools shop through the local API, handle consent, and
   await consent(['cart:write'], true);
   assert.equal((await data('setCartItem', item)).status, 200);
   assert.equal((await data('getCart')).data.items[0].quantity, 1);
+  assert.deepEqual(await data('listOrders'), { signInRequired: true, scope: 'orders:read' });
   assert.deepEqual(await data('placeOrder'), { signInRequired: true, scope: 'orders:write' });
-  await consent(['cart:write', 'orders:write'], true);
+  await consent(['cart:write', 'orders:read', 'orders:write'], true, ['cart:write', 'orders:write']);
+  assert.deepEqual(await data('listOrders'), { signInRequired: true, scope: 'orders:read' });
   assert.equal((await data('setCartItem', { ...item, quantity: 2 })).status, 200);
   const denied = await call('placeOrder');
   assert.equal(denied.isError, true);

@@ -160,9 +160,11 @@ export function createShop(company, session, { allowCheckout = false, fetcher = 
     clearRequestedScopes() {
       requestedScopes.clear();
     },
-    authorize(grant) {
-      for (const scope of requestedScopes) {
-        if (!grant.scopes.has(scope)) throw Error('The user did not grant the requested shopping permission.');
+    authorize(grant, { allowPartial = false } = {}) {
+      if (!allowPartial) {
+        for (const scope of requestedScopes) {
+          if (!grant.scopes.has(scope)) throw Error('The user did not grant the requested shopping permission.');
+        }
       }
       authorization = grant;
       requestedScopes.clear();

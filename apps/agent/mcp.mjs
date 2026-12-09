@@ -15,7 +15,7 @@ const controls = [
   },
   {
     name: 'getApprovalStatus',
-    description: 'Check Auth0 approval after the shopper returns from their browser. If approved, retry the shopping tool that requested approval. If still pending, ask the shopper to finish in the browser; do not poll repeatedly.',
+    description: 'Check Auth0 approval after the shopper returns from their browser. If approved, retry the tool that requested approval. If partially approved, continue only with tools covered by grantedScopes. If still pending, ask the shopper to finish in the browser; do not poll repeatedly.',
     inputSchema: emptyInput,
   },
   {
@@ -71,7 +71,7 @@ export async function startMcp({ env = process.env, fetcher = fetch, openBrowser
   })().catch(error => { shopping = undefined; throw error; });
 
   let approval;
-  let approvalStatus = 'not_started';
+  let approvalState = { approvalStatus: 'not_started' };
   let disconnected = false;
   let closed = false;
   let queue = Promise.resolve();
@@ -110,15 +110,15 @@ export async function startMcp({ env = process.env, fetcher = fetch, openBrowser
       : Object.keys(input).length !== 0)) {
       return result({ error: 'Invalid tool arguments. Confirm disconnect only after the shopper says they disconnected.' }, true);
     }
-    if (name === 'getApprovalStatus') return result({ approvalStatus });
-    if (approval) return result({ approvalStatus, message: 'Wait for the shopper to finish the pending browser approval.' });
+    if (name === 'getApprovalStatus') return result(approvalState);
+    if (approval) return result({ ...approvalState, message: 'Wait for the shopper to finish the pending browser approval.' });
     if (closed) return result({ error: 'MCP connection closed.' }, true);
     const state = await getShopping();
     const { company, shop } = state;
 
     if (name === 'startNewSession') {
       state.shop = await newShop(company);
-      approvalStatus = 'not_started';
+      approvalState = { approvalStatus: 'not_started' };
       disconnected = false;
       return result({ newSession: true });
     }
@@ -145,19 +145,21 @@ export async function startMcp({ env = process.env, fetcher = fetch, openBrowser
         if (!/^Approval callback port \d+ is busy\./.test(error.message)) throw error;
         return result({ error: error.message }, true);
       }
-      approvalStatus = 'pending';
+      approvalState = { approvalStatus: 'pending' };
       void approval.result.then(grant => {
-        shop.authorize(grant);
-        approvalStatus = 'approved';
+        shop.authorize(grant, { allowPartial: true });
+        approvalState = scopes.every(scope => grant.scopes.has(scope))
+          ? { approvalStatus: 'approved' }
+          : { approvalStatus: 'partially_approved', grantedScopes: [...grant.scopes] };
       }).catch(() => {
         shop.clearRequestedScopes();
-        approvalStatus = 'not_approved';
+        approvalState = { approvalStatus: 'not_approved' };
       }).finally(() => {
         approval = undefined;
       });
       if (closed) approval.cancel(Error('MCP client disconnected.'));
       else void Promise.resolve().then(() => openBrowser(transaction.url)).catch(() => {});
-      return result({ approvalStatus, scopes, approvalUrl: transaction.url.href });
+      return result({ ...approvalState, scopes, approvalUrl: transaction.url.href });
     }
     if (!shop.operations.has(name)) return result({ error: 'Unknown shopping tool.' }, true);
     const response = await shop.call(name, input);
