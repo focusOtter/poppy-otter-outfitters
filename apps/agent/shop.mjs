@@ -131,7 +131,11 @@ export function createShop(company, session, { allowCheckout = false, fetcher = 
     }
     const data = await response.json();
     if (name === 'setCartItem' && response.ok && body.quantity > 0) cartProduct = body.productId;
-    if (name === 'placeOrder' && response.status === 201) checkedOut = true;
+    if (name === 'placeOrder') {
+      if (response.status === 201) checkedOut = true;
+      // The Carts API restores the cart and abandons this key when the order cap is exceeded.
+      if (!replayCheckout && response.status === 403 && data?.error === 'policy_denied') orderAttempted = false;
+    }
     return { status: response.status, data };
   }
 

@@ -10,6 +10,7 @@ import { decodeJwt, exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose'
 import { ApiClient } from '../carts-api/node_modules/@auth0/auth0-api-js/dist/index.js';
 import { createApp } from '../carts-api/src/app.ts';
 import { OUTFITTERS } from '../carts-api/src/outfitters.ts';
+import { loadPolicy } from '../carts-api/src/policy.ts';
 import { MemoryPoppySessionStore } from '../carts-api/src/storage/memory.ts';
 import { callbackUrl, createIdentity, createSession, digest, discover, startSignIn } from './protocol.mjs';
 import { createShop, runCheckout, runShopping, shoppingAgent } from './shop.mjs';
@@ -21,7 +22,7 @@ const issuer = 'https://' + domain + '/';
 const account = 'auth0|lab-customer';
 const human = 'lab-storefront';
 
-async function lab(t, { guestCartsEnabled = true, audience = api } = {}) {
+async function lab(t, { guestCartsEnabled = true, audience = api, policy } = {}) {
   const agentKeys = await generateKeyPair('ES256', { extractable: true });
   const privateJwk = await exportJWK(agentKeys.privateKey);
   const identity = await createIdentity('https://agent.example.com', privateJwk);
@@ -82,7 +83,7 @@ async function lab(t, { guestCartsEnabled = true, audience = api } = {}) {
   });
   const app = createApp({
     apiClient, publicUrl: api, registeredAgents: [identity.clientId], storefrontClientId: human,
-    guestCartsEnabled, products: async () => OUTFITTERS, endSession: key => sessionStore.end(key),
+    guestCartsEnabled, policy, products: async () => OUTFITTERS, endSession: key => sessionStore.end(key),
   });
   const server = await new Promise((resolve) => {
     const http = app.listen(0, '127.0.0.1', () => resolve(http));
@@ -404,6 +405,33 @@ test('checkout needs only one model selection and drives cart and order through 
     ['GET', '/products', 200], ['POST', '/cart/items', 401], ['POST', '/cart/items', 200], ['POST', '/orders', 201],
   ]);
   assert.equal(order.data.placedVia, ctx.identity.clientId);
+});
+
+test('checkout can retry with the same key after reducing a cart rejected by the order cap', async (t) => {
+  const ctx = await lab(t, { policy: loadPolicy({ AGENT_MAX_ORDER_CENTS: '5000' }) });
+  const keys = [];
+  const fetcher = (url, init) => {
+    if (url.pathname === '/orders' && init.method === 'POST') keys.push(init.headers['idempotency-key']);
+    return ctx.fetcher(url, init);
+  };
+  const shop = createShop(ctx.company, ctx.session, { allowCheckout: true, fetcher });
+  const item = { productId: 'eddy-rolltop', quantity: 2 };
+  assert.equal((await shop.call('setCartItem', item)).status, 200);
+  assert.deepEqual(await shop.call('placeOrder'), { signInRequired: true, scope: 'orders:write' });
+  await ctx.consent(shop);
+  const denied = await shop.call('placeOrder');
+  assert.equal(denied.status, 403);
+  assert.equal(denied.data.error, 'policy_denied');
+  assert.deepEqual(await shop.call('setCartItem', { ...item, quantity: 1 }), { signInRequired: true, scope: 'cart:write' });
+  await ctx.consent(shop);
+  assert.equal((await shop.call('setCartItem', { ...item, quantity: 1 })).status, 200);
+  const order = await shop.call('placeOrder');
+  assert.equal(order.status, 201, JSON.stringify(order));
+  assert.equal(order.data.totalCents, 4800);
+  assert.match((await shop.call('placeOrder')).error, /already attempted/);
+  assert.equal(keys.length, 2);
+  assert.ok(keys[0]);
+  assert.equal(keys[0], keys[1]);
 });
 
 test('checkout does not request approval or write when no catalog item matches', async (t) => {
