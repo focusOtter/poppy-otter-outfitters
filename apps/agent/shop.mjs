@@ -83,7 +83,7 @@ export function createShop(company, session, { allowCheckout = false, fetcher = 
     if (!operation) throw Error('This shopping operation was not enabled.');
     const { method, scope } = operation;
     const { url, body } = requestFor(operation, input, company.api);
-    if (scope && (name === 'placeOrder' && !authorization || authorization && !authorization.scopes.has(scope))) {
+    if (scope && (name === 'placeOrder' && !authorization || authorization && (!authorization.token || !authorization.scopes.has(scope)))) {
       requestedScope ??= scope;
       return { signInRequired: true, scope };
     }
@@ -116,6 +116,14 @@ export function createShop(company, session, { allowCheckout = false, fetcher = 
       headers['Poppy-Session'] = await session.sign(method, url, token);
     }
     const challenge = response.headers.get('www-authenticate');
+    if (token && response.status === 401 && /\berror="invalid_token"/i.test(challenge ?? '')) {
+      await response.body?.cancel();
+      authorization = { scopes: authorization.scopes };
+      dpopNonce = undefined;
+      if (name === 'placeOrder' && !replayCheckout) orderAttempted = false;
+      requestedScope = scope;
+      return { signInRequired: true, scope };
+    }
     if (!token && scope && response.status === 401 && challenge?.includes('scope="' + scope + '"')) {
       await response.body?.cancel();
       requestedScope ??= scope;

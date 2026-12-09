@@ -32,12 +32,13 @@ async function lab(t, { guestCartsEnabled = true, audience = api } = {}) {
     token_endpoint: issuer + 'oauth/token', authorization_endpoint: issuer + 'authorize',
     revocation_endpoint: issuer + 'oauth/revoke', grant_types_supported: ['authorization_code', 'refresh_token'],
   };
-  const issueToken = (azp, scope) => new SignJWT({ azp, scope })
+  const issueToken = (azp, scope, expires = '5m') => new SignJWT({ azp, scope })
     .setProtectedHeader({ alg: 'RS256', kid: tenantJwk.kid, typ: 'at+jwt' })
-    .setIssuer(issuer).setAudience(audience).setSubject(account).setIssuedAt().setExpirationTime('5m').sign(tenant.privateKey);
+    .setIssuer(issuer).setAudience(audience).setSubject(account).setIssuedAt().setExpirationTime(expires).sign(tenant.privateKey);
   let challenge;
   let scopes;
   let exchanged = 0;
+  let grantExpiry;
   const fetcher = async (input, init) => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
     if (url.href === identity.clientId) return Response.json(identity.metadata);
@@ -66,7 +67,7 @@ async function lab(t, { guestCartsEnabled = true, audience = api } = {}) {
       assert.equal(protectedHeader.kid, identity.jwks.keys[0].kid);
       assert.ok(payload.jti && payload.exp - payload.iat <= 300);
       exchanged++;
-      return Response.json({ access_token: await issueToken(identity.clientId, scopes), token_type: 'Bearer', scope: scopes });
+      return Response.json({ access_token: await issueToken(identity.clientId, scopes, grantExpiry), token_type: 'Bearer', scope: scopes });
     }
     if (url.origin === api) return fetch(new URL(url.pathname + url.search, local), init);
     throw Error('Unexpected lab network destination.');
@@ -103,18 +104,39 @@ async function lab(t, { guestCartsEnabled = true, audience = api } = {}) {
     return cb;
   }
 
-  async function consent(shop) {
+  async function consent(shop, { expires } = {}) {
     const transaction = await startSignIn(company, identity, shop.scopesToRequest, { fetcher });
     const cb = callbackFor(transaction.url);
     await assert.rejects(transaction.complete(new URL(cb.search, identity.metadata.redirect_uris[0])), /unexpected/i);
     const wrong = new URL(cb);
     wrong.searchParams.set('iss', 'https://wrong.example.com/');
     await assert.rejects(transaction.complete(wrong), /unexpected/i);
+    grantExpiry = expires;
     shop.authorize(await transaction.complete(cb));
     await assert.rejects(transaction.complete(cb), /reused/i);
   }
   return { company, identity, session, fetcher, consent, issueToken, privateJwk, callbackFor, get exchanges() { return exchanged; } };
 }
+
+test('an expired Carts API token triggers consent and the same cart session can recover', async (t) => {
+  const ctx = await lab(t, { guestCartsEnabled: false });
+  const shop = createShop(ctx.company, ctx.session, { allowCheckout: true, fetcher: ctx.fetcher });
+  const item = { productId: 'eddy-rolltop', quantity: 1 };
+  const cartConsent = { signInRequired: true, scope: 'cart:write' };
+  assert.deepEqual(await shop.call('setCartItem', item), cartConsent);
+  await ctx.consent(shop);
+  const { data: original } = await shop.call('setCartItem', item);
+  assert.equal(original.items[0].quantity, 1);
+  assert.deepEqual(await shop.call('listOrders'), { signInRequired: true, scope: 'orders:read' });
+  await ctx.consent(shop, { expires: '1h ago' });
+
+  assert.deepEqual(await shop.call('setCartItem', { ...item, quantity: 2 }), cartConsent);
+  assert.deepEqual(shop.scopesToRequest, ['cart:write', 'orders:read']);
+  await ctx.consent(shop);
+  const { data: updated } = await shop.call('setCartItem', { ...item, quantity: 2 });
+  assert.equal(updated.cartKey, original.cartKey);
+  assert.equal(updated.items[0].quantity, 2);
+});
 
 test('Claude Desktop stdio tools shop through the local API, handle consent, and verify disconnect', { timeout: 15000 }, async (t) => {
   const ctx = await lab(t, { guestCartsEnabled: false });
