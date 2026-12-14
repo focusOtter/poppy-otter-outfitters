@@ -110,7 +110,12 @@ async function main() {
   });
   const shop = createShop(company, await createSession(identity, company.issuer, required('AGENT_PAIRWISE_SECRET')), {
     allowCheckout,
-    onResponse: ({ method, path, status }) => console.log(`${method} ${path}: HTTP ${status}`),
+    onResponse: ({ method, path, status }, { guest }) => {
+      console.log(`${method} ${path}: HTTP ${status}`);
+      if (guest && method === 'POST' && path === '/cart/items' && status === 200) {
+        console.log('Cart: saved in this guest shopping session');
+      }
+    },
   });
   globalThis.AI_SDK_LOG_WARNINGS = false;
   const run = allowCheckout ? runCheckout : runShopping;

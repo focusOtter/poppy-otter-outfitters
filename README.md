@@ -10,15 +10,15 @@ When an agent shops with your password, browser cookie, or a broad API key, the 
 
 ## Start with the web app
 
-Browse the catalog as a guest, then sign in with Auth0 to shop as yourself. After an agent run, open [Activity](https://poppy-otter-outfitters.vercel.app/activity): **Personal agent** shows the agent's requests and **You** shows your own. A delegated receipt says **Placed by agent**. Use synthetic demo information only: checkout is simulated, no payment is charged and nothing ships.
+Browse the catalog and build a cart as a guest when guest carts are enabled, then sign in with Auth0 to check out. After an agent run, open [Activity](https://poppy-otter-outfitters.vercel.app/activity): **Personal agent** shows the agent's requests and **You** shows your own. A delegated receipt says **Placed by agent**. Use synthetic demo information only: checkout is simulated, no payment is charged and nothing ships.
 
 ## Run the agent in Devin
 
-Follow the [Devin harness guide](docs/harness.md) and ask the agent: **Buy me a dry bag from Otter Outfitters.** It pauses for cart approval and then for order approval before placing the simulated order. After checkout, you can disconnect the agent from **Agents**. The AI SDK tool loop uses Claude Haiku 4.5 through Vercel AI Gateway by default; the local protocol lab uses a mock model instead.
+Follow the [Devin harness guide](docs/harness.md) and ask the agent: **Buy me a dry bag from Otter Outfitters.** With guest carts enabled, the agent fills its cart first and asks you to approve checkout. Without guest carts it asks for separate cart approval first. After checkout, you can disconnect the agent from **Agents**. The AI SDK tool loop uses Claude Haiku 4.5 through Vercel AI Gateway by default; the local protocol lab uses a mock model instead.
 
 ## See how Auth0 is set up
 
-The [dashboard walkthrough](docs/dashboard-setup.md) explains each setting that supports this flow and calls out the two unavailable features. The [plain CIMD runbook](docs/auth0-plain-cimd.md) gives the corresponding CLI commands and readbacks.
+The [dashboard walkthrough](docs/dashboard-setup.md) explains each setting that supports this flow. The [plain CIMD runbook](docs/auth0-plain-cimd.md) covers the fallback for tenants without guest carts or agent subject claims.
 
 ## Architecture
 
@@ -33,12 +33,12 @@ The [dashboard walkthrough](docs/dashboard-setup.md) explains each setting that 
 | [Shopping agent](apps/agent) | A local API-only runner. Its AI SDK tool loop calls a model through Vercel AI Gateway and issues signed requests to the Carts API. |
 | Public HTTPS callback | The agent's Vercel project publishes CIMD, public JWKS, and `/callback`. After Auth0 consent, the browser follows that HTTPS callback, which forwards the response to the local runner. The runner validates state and issuer and exchanges the code using PKCE and its private key. |
 
-## Coming soon on the demo tenant
+## Guest carts and agent attribution
 
 | Feature | Effect on this demo |
 |---|---|
-| **Guest carts** | The storefront's **Allow Anonymous Sessions** toggle is off. With `GUEST_CARTS_ENABLED=0`, guests can browse, but guests and agents must sign in before writing a cart. |
-| **Agents as Principals** | **Include agent subject claims** is off. The agent uses plain CIMD, and the API verifies the Poppy Session and matching customer token for attribution without an `act` claim. |
+| **Guest carts** | Enable Anonymous Sessions and the API's anonymous grant, then enable guest carts on both deployments. The agent's cart follows the same verified Poppy Session through sign-in. A shopper's separate browser guest cart merges into their personal cart. |
+| **Agents as Principals** | With `agent_subject_claims: auth0-v1`, the API records the verified token's `act` identity when present. The plain CIMD flow can still use a verified Poppy Session and matching customer token without an `act` claim. |
 
 Phase 1 configures browser join on the storefront for the hosted Poppy Playground. The hosted flow could not be completed from the demo VM because Playground's own human check failed. The verified Phase 2 flow uses direct API delegation and does **not** use browser join.
 

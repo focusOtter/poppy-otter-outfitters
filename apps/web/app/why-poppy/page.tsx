@@ -63,13 +63,13 @@ export default function WhyPoppyPage() {
         </ol>
       </section>
 
-      <aside className={styles.pending} aria-labelledby="coming-soon-heading">
-        <h2 id="coming-soon-heading">Coming soon</h2>
+      <aside className={styles.pending} aria-labelledby="guest-carts-heading">
+        <h2 id="guest-carts-heading">Guest carts and attribution</h2>
         <p>
-          <strong>Guest carts:</strong> Anonymous Sessions are off in this demo. You can browse without signing in, but
-          cart writes require sign-in.
-          <br /><strong>Agents as Principals (<code>act</code> claims):</strong> today, attribution comes from verified
-          Poppy Sessions, not an <code>act</code> claim.
+          <strong>Guest carts:</strong> When enabled, an agent can fill its cart before you sign in. Its cart follows the
+          same shopping session when you approve checkout.
+          <br /><strong>Agent attribution:</strong> Activity uses the verified token’s <code>act</code> claim when
+          present and the verified Poppy Session for the direct flow without one.
         </p>
       </aside>
 

@@ -403,8 +403,9 @@ test('the shopping loop keeps earlier tool results across cart and checkout appr
   assert.equal(results[2].steps[0].toolResults[0].output.data.placedVia, ctx.identity.clientId);
 });
 
-test('checkout needs only one model selection and drives cart and order through separate approvals', async (t) => {
-  const ctx = await lab(t, { guestCartsEnabled: false });
+for (const guestCartsEnabled of [false, true]) {
+test(`checkout needs only one model selection and requests the required approvals (guest carts: ${guestCartsEnabled})`, async (t) => {
+  const ctx = await lab(t, { guestCartsEnabled });
   const requests = [];
   const shop = createShop(ctx.company, ctx.session, {
     allowCheckout: true, fetcher: ctx.fetcher, onResponse: entry => requests.push(entry),
@@ -426,12 +427,21 @@ test('checkout needs only one model selection and drives cart and order through 
   });
   assert.equal(model.doGenerateCalls.length, 1);
   assert.deepEqual(model.doGenerateCalls[0].toolChoice, { type: 'tool', toolName: 'selectProduct' });
+  if (guestCartsEnabled) {
+    assert.deepEqual(approvals, [['orders:write']]);
+    assert.deepEqual(requests.map(({ method, path, status }) => [method, path, status]), [
+      ['GET', '/products', 200], ['POST', '/cart/items', 200], ['POST', '/orders', 201],
+    ]);
+    assert.equal(order.data.placedVia, ctx.identity.clientId);
+    return;
+  }
   assert.deepEqual(approvals, [['cart:write'], ['cart:write', 'orders:write']]);
   assert.deepEqual(requests.map(({ method, path, status }) => [method, path, status]), [
     ['GET', '/products', 200], ['POST', '/cart/items', 401], ['POST', '/cart/items', 200], ['POST', '/orders', 201],
   ]);
   assert.equal(order.data.placedVia, ctx.identity.clientId);
 });
+}
 
 test('checkout can retry with the same key after reducing a cart rejected by the order cap', async (t) => {
   const ctx = await lab(t, { policy: loadPolicy({ AGENT_MAX_ORDER_CENTS: '5000' }) });

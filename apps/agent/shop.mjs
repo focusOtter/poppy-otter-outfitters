@@ -107,7 +107,7 @@ export function createShop(company, session, { allowCheckout = false, fetcher = 
         headers.DPoP = await authorization.dpop.proof(method, url, { token, serverNonce: dpopNonce });
       }
       response = await fetchRequest(fetcher, url, init);
-      onResponse?.({ method, path: operation.path, status: response.status });
+      onResponse?.({ method, path: operation.path, status: response.status }, { guest: !token });
       const nextNonce = response.headers.get('dpop-nonce');
       if (nextNonce) dpopNonce = nextNonce;
       if (!token || !authorization.dpop || !nextNonce || response.status !== 401 ||

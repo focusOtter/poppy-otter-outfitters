@@ -30,7 +30,7 @@ auth0 api patch "resource-servers/$API_ID" --tenant "$TENANT" \
   jq '{identifier,use_for_personal_agent_protocol}'
 ```
 
-Do not add `agent_subject_claims`, an `anonymous_user` policy, or an anonymous client grant. Leave `GUEST_CARTS_ENABLED=0` on the web and API projects. Product pages and endpoints stay public, but a cart write requires sign-in and `cart:write` consent.
+For the signed-in-only fallback covered here, leave `GUEST_CARTS_ENABLED=0` on both projects; product pages and endpoints stay public, but cart writes require sign-in and `cart:write` consent. If your tenant supports guest carts and agent subject claims, follow [tenant setup](tenant-setup.md) for those settings instead.
 
 The production storefront also advertises browser join for Phase 1. If reproducing that setup, use the [Poppy setup dry run](tenant-setup.md#4-enable-poppy-for-a-public-store) to review the storefront browser-join, Initiate Login URI, and tenant discovery settings. Apply those supported settings only; don't run the full setup write on a tenant missing the two entitlements. Generate the discovery document with the beta CLI:
 

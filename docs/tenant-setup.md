@@ -51,11 +51,15 @@ The required guest-cart settings are:
 
 | Resource | Setting |
 |---|---|
-| Storefront application | `anonymous_sessions.active: true` |
+| Storefront application | `oidc_conformant: true`, then `anonymous_sessions.active: true` |
 | Carts API | `subject_type_authorization.anonymous_user.policy: "require_client_grant"` |
 | Anonymous client grant | Storefront client ID, API audience, `subject_type: "anonymous_user"`, scope `cart:write` |
 
 These are distinct from agent registration. A visitor's anonymous session is not an agent session.
+
+Set `GUEST_CARTS_ENABLED=1` on both the storefront and the Carts API and redeploy after changing it. The agent signs its guest cart requests with its Poppy Session and keeps that Session through checkout approval. A shopper who builds their own guest cart uses the storefront's anonymous token and a separate cart merge on sign-in.
+
+For delegated actor claims, set the Carts API resource server's `agent_subject_claims` to `auth0-v1` on an entitled tenant. This is independent of the anonymous grant and does not enable browser session transfer.
 
 Two API settings in the plan are deliberate:
 
