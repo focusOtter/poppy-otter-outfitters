@@ -147,7 +147,7 @@ export async function resolveCaller(options: ResolveCallerOptions, signInScope: 
     }
     // `claims.sub` is the account only when the Session is signed in. A web app guest's token is `signed_out`,
     // so its `anon_poppy@…` subject is never taken for an account.
-    const account = poppy.state === 'signed_in' ? (claims?.sub ?? null) : null;
+    const account = poppy.state === 'signed_in' && claims && !isGuestToken(claims) ? (claims.sub ?? null) : null;
     // Key Session state by `poppy.key`, never `sessionId`: two agents can pick the same `sid`. The key stays the same
     // when the Session signs in, so a guest cart follows the agent into the account with no merge step.
     return { poppy, claims, cartKey: `poppy:${poppy.key}`, account };
@@ -157,6 +157,9 @@ export async function resolveCaller(options: ResolveCallerOptions, signInScope: 
     // A token with no Session is the person only when the storefront holds it. Another client with a user token for
     // this API (an agent that is not in POPPY_AGENTS, or another app on the tenant) would otherwise act as the customer.
     requireStorefrontToken(claims, options.storefrontClientId);
+    if (claims.act !== undefined) {
+      throw new InvalidSessionError('missing_session');
+    }
     // A person's anonymous session (a guest cart before sign-in): no Session and no account. `POST /cart/merge` moves
     // this cart into the account once the person signs in.
     if (isGuestToken(claims)) {

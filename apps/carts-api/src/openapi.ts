@@ -133,7 +133,7 @@ export function openApiDocument(publicUrl: string, categories = [...CATEGORIES],
         post: {
           operationId: 'setCartItem',
           summary: 'Set the quantity of a product in the cart',
-          description: `Sets (not adds) the quantity, so a retried request is safe. Quantity 0 removes the line. ${guestCartsEnabled ? 'Signed in, the agent needs cart:write.' : cartSignIn}`,
+          description: `Sets (not adds) the quantity, so a retried request is safe. Quantity 0 removes the line. ${guestCartsEnabled ? 'Works as a guest in the current agent session. Signed in, the agent needs cart:write.' : cartSignIn}`,
           'x-poppy-scope': SCOPES.cartWrite,
           security: poppySecurity,
           requestBody: {

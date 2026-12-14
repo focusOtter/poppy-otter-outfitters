@@ -20,11 +20,9 @@ This read-only tour shows how the `poppy-liendo` demo tenant supports the signed
 
 ![Carts API permissions and their descriptions](assets/dashboard/03-carts-api-permissions.png)
 
-## 04. Leave Agents as Principals off
+## 04. Verify agent subject claims
 
-**Carts API → Settings → Access Token Settings:** **Include agent subject claims** is off. It would add claims that distinguish users, services, and agents in access tokens. The earlier Management API write for `agent_subject_claims` returned HTTP 403 (`operation_not_supported`); the presence of the toggle does not establish availability. The nearby **Anonymous Access Token Lifetime** field is not an enablement switch.
-
-![Include agent subject claims shown off below the Early Access anonymous token lifetime field](assets/dashboard/04-agents-as-principals-unavailable.png)
+**Carts API → Settings → Access Token Settings:** **Include agent subject claims** corresponds to `agent_subject_claims: "auth0-v1"` in the Management API. Verify the value in the resource-server readback. The nearby **Anonymous Access Token Lifetime** field is not an enablement switch.
 
 ## 05. Distinguish the storefront from the agent
 
@@ -38,11 +36,9 @@ This read-only tour shows how the `poppy-liendo` demo tenant supports the signed
 
 ![Storefront callback, logout URL, and allowed web origin](assets/dashboard/06-storefront-callbacks.png)
 
-## 07. Leave Anonymous Sessions off
+## 07. Verify Anonymous Sessions
 
-**Storefront → Settings → Anonymous Sessions (Early Access):** **Allow Anonymous Sessions** is off. This setting lets the storefront obtain session tokens before sign-in. The earlier Management API write for `anonymous_sessions.active` returned HTTP 403; seeing the toggle does not establish entitlement. Guests can browse the demo, but cart writes require sign-in.
-
-![Storefront Settings showing Allow Anonymous Sessions turned off](assets/dashboard/07-storefront-anonymous-sessions.png)
+**Storefront → Settings → Anonymous Sessions (Early Access):** **Allow Anonymous Sessions** lets the OIDC-conformant storefront obtain session tokens before sign-in. Check the feature, anonymous API policy, and grant together in [tenant setup](tenant-setup.md).
 
 ## 08. Verify the imported CIMD agent and callback
 
@@ -78,4 +74,4 @@ This read-only tour shows how the `poppy-liendo` demo tenant supports the signed
 
 ![CIMD Registration on, Dynamic CIMD Registration off, and the Outfitters hostname in Personal Agent Company Domains](assets/dashboard/12-company-domains.png)
 
-Guest carts and Agents as Principals are **Coming soon** for this demo. See [issue #2](https://github.com/focusOtter/poppy-otter-outfitters/issues/2) for the earlier write results. To see a hosted consent prompt during a shopping trip, follow the [Devin harness guide](harness.md).
+To see a hosted consent prompt during a shopping trip, follow the [Devin harness guide](harness.md).

@@ -159,6 +159,21 @@ describe('signed-out agent (Poppy-Session header only)', () => {
 });
 
 describe('no credentials', () => {
+  test.each(['/cart', '/orders', '/agents', '/activity', '/whoami'])('marks %s private for both verified and anonymous callers', async (path) => {
+    await start();
+    const token = await ctx.issueToken({ sub: 'auth0|cache-check', azp: WEB_CLIENT_ID });
+    const authenticated = await ctx.request(path, { headers: { authorization: `Bearer ${token}` } });
+    const anonymous = await ctx.request(path);
+    expect(authenticated.status).toBe(200);
+    expect(anonymous.status).toBe(path === '/whoami' ? 200 : 401);
+    for (const response of [authenticated, anonymous]) {
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      expect(response.headers.get('vary')?.split(/,\s*/)).toEqual(
+        expect.arrayContaining(['Authorization', 'Cookie', 'Poppy-Session'])
+      );
+    }
+  });
+
   test('GET /cart gives 401', async () => {
     await start();
     const response = await ctx.request('/cart');
@@ -235,6 +250,47 @@ describe('access tokens', () => {
     const response = await ctx.request('/cart', { headers: { authorization: `Bearer ${token}` } });
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ error: 'invalid_session' });
+  });
+
+  test('a verified act without a Poppy Session cannot act as the shopper', async () => {
+    await start();
+    const token = await ctx.issueToken({
+      sub: 'auth0|person-1', azp: WEB_CLIENT_ID, act: { sub: 'agt_shopper', client_id: 'tpc_shopper' },
+    });
+    const response = await ctx.request('/orders', { headers: { authorization: `Bearer ${token}` } });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: 'invalid_session' });
+  });
+
+  test('a linked agent keeps its act-backed guest cart, while shopper activity stays separate', async () => {
+    const act = { sub: 'agt_shopper', client_id: 'tpc_shopper', poppy_sid: 'web-sid-guest', poppy_user_id: 'usr_web' };
+    const account = 'auth0|person-1';
+    await start({ linkedAgents: [act.client_id] });
+    const headersFor = async (claims: Record<string, unknown>) => ({
+      authorization: `Bearer ${await ctx.issueToken({ azp: WEB_CLIENT_ID, ...claims })}`,
+    });
+    const guest = await headersFor({ sub: 'anon_poppy@abc123', act });
+    const write = await ctx.request('/cart/items', {
+      ...json({ productId: 'kettle-vessel', quantity: 1 }),
+      headers: { ...guest, 'content-type': 'application/json' },
+    });
+    expect(write.status).toBe(200);
+    expect((await ctx.request('/orders', { method: 'POST', headers: guest })).status).toBe(401);
+    const insufficient = await headersFor({ sub: account, scope: 'cart:write', act });
+    expect((await ctx.request('/orders', { method: 'POST', headers: insufficient })).status).toBe(403);
+    const agent = await headersFor({ sub: account, scope: 'orders:write', act });
+    const order = await ctx.request('/orders', { method: 'POST', headers: agent });
+    expect(order.status).toBe(201);
+    expect(await order.json()).toMatchObject({ account, placedVia: act.sub, totalCents: 21900 });
+    expect((await ctx.request('/activity', { headers: agent })).status).toBe(403);
+    const shopper = await headersFor({ sub: account });
+    expect(await (await ctx.request('/cart', { headers: shopper })).json()).toMatchObject({ items: [] });
+    const { entries } = await (await ctx.request('/activity', { headers: shopper })).json() as { entries: unknown[] };
+    expect(entries).toEqual(expect.arrayContaining([
+      expect.objectContaining({ caller: 'person', actorType: 'user', account }),
+      expect.objectContaining({ actorType: 'guest_agent', actorSub: act.sub, actorClientId: act.client_id, path: '/cart/items' }),
+      expect.objectContaining({ actorType: 'user_agent', actorSub: act.sub, actorClientId: act.client_id, account, status: 201 }),
+    ]));
   });
 
   test("a registered agent's token without the header gives missing_session", async () => {
