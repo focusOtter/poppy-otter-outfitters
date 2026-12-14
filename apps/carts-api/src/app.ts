@@ -76,7 +76,13 @@ export function createApp(options: AppOptions) {
   const guestCartsEnabled = options.guestCartsEnabled ?? true;
   const limiter = new RateLimiter(policy.requestsPerMinute);
 
+  const privateResponse = (res: Response) => {
+    res.set('Cache-Control', 'private, no-store');
+    res.vary('Authorization, Cookie, Poppy-Session');
+  };
+
   const caller = async (req: Request, res: Response, signInScope: string): Promise<Caller> => {
+    privateResponse(res);
     const who = await resolveCaller(
       {
         apiClient,
@@ -480,10 +486,10 @@ export function createApp(options: AppOptions) {
   // The signed-in customer's own entries. With dev tools on (`CARTS_API_DEV_TOOLS=1`), a request with no credentials
   // sees every request: never turn them on where strangers can reach the API.
   app.get('/activity', async (req, res) => {
-    res.set('Cache-Control', 'private, no-store');
     const agentOnly = req.query.agentOnly === 'true';
     const hasCredentials = req.headers.authorization !== undefined || req.headers['poppy-session'] !== undefined;
     if (options.devTools && !hasCredentials) {
+      privateResponse(res);
       res.json({ scope: 'all', entries: await activity.list({ agentOnly, limit: 200 }), agents: await activity.connections() });
       return;
     }

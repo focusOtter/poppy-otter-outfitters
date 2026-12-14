@@ -159,6 +159,21 @@ describe('signed-out agent (Poppy-Session header only)', () => {
 });
 
 describe('no credentials', () => {
+  test.each(['/cart', '/orders', '/agents', '/activity', '/whoami'])('marks %s private for both verified and anonymous callers', async (path) => {
+    await start();
+    const token = await ctx.issueToken({ sub: 'auth0|cache-check', azp: WEB_CLIENT_ID });
+    const authenticated = await ctx.request(path, { headers: { authorization: `Bearer ${token}` } });
+    const anonymous = await ctx.request(path);
+    expect(authenticated.status).toBe(200);
+    expect(anonymous.status).toBe(path === '/whoami' ? 200 : 401);
+    for (const response of [authenticated, anonymous]) {
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      expect(response.headers.get('vary')?.split(/,\s*/)).toEqual(
+        expect.arrayContaining(['Authorization', 'Cookie', 'Poppy-Session'])
+      );
+    }
+  });
+
   test('GET /cart gives 401', async () => {
     await start();
     const response = await ctx.request('/cart');

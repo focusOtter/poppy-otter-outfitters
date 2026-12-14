@@ -42,8 +42,9 @@ export default function WhyPoppyPage() {
           <li>
             <h3>You approve the next action</h3>
             <p>
-              The agent can browse the public catalog. When it tries to fill your cart, Auth0 asks you to approve{" "}
-              <code>cart:write</code>. Placing an order asks for <code>orders:write</code> separately.
+              The agent can browse the public catalog and, when guest carts are enabled, fill its cart before you sign
+              in. Otherwise, Auth0 asks you to approve <code>cart:write</code> first. Checkout always requires your
+              approval for <code>orders:write</code>.
             </p>
           </li>
           <li>
